@@ -63,6 +63,7 @@ footer { padding: 18px 20px; text-align: center; color: var(--dim); font-size: 1
 .lead { margin-bottom: 12px; }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .tiles.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tile { padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 34px; column-gap: 8px; align-items: center; color: inherit; text-decoration: none; }
 .tile img { grid-column: 2; grid-row: 1; width: 34px; height: 34px; object-fit: contain; }
 .tile b { grid-column: 1; grid-row: 1; font-size: 34px; line-height: 1; color: var(--yellow); text-shadow: 2px 2px #000; }
@@ -118,6 +119,7 @@ tbody tr:hover { background: #ffffff0a; }
 .chart .now i { background: var(--orange); }
 .chart b { font-weight: 400; color: var(--dim); }
 .chart span { color: var(--dim); }
+.narrow { display: none; }
 
 /* ------------------------------------------------------------ Activity */
 .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -150,7 +152,7 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .discord > img { display: block; width: 100%; height: auto; image-rendering: auto; }
 .discord div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; }
 
-@media (max-width: 1120px) { .tabs img { display: none; } .top > div { gap: 14px; } .tabs a { padding: 8px 6px; } }
+@media (max-width: 1120px) { .tabs img { display: none; } .top > div { gap: 14px; } .tabs a { padding: 8px 6px; } .chart div { font-size: 14px; } }
 @media (max-width: 900px) {
   /* The menu becomes a bar along the bottom, within reach of a thumb. */
   .top { position: static; }
@@ -168,9 +170,11 @@ input::placeholder { color: var(--dim); opacity: 1; }
   .two, .half { grid-template-columns: minmax(0, 1fr); }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tiles.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
   .wide { display: none; }
+  .narrow { display: inline; }
   .events th:nth-child(2) { width: 46%; }
   .status { text-align: left; }
   .hero .big { font-size: 80px; }

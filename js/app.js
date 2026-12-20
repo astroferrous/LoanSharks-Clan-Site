@@ -18,6 +18,8 @@ const eventName = e => e.title.replace(/^loansharks[\s-]*/i, '') || e.title;   /
 const isLive = e => Date.now() >= new Date(e.start) && Date.now() < new Date(e.end);
 const TIERS = ['Easy', 'Medium', 'Hard', 'Elite', 'Master', 'Grandmaster'];
 const TYPES = { regular: 'main', ironman: 'ironman', hardcore: 'hardcore ironman', ultimate: 'ultimate ironman', group: 'group ironman' };
+// The four kinds of KC, as listed in config.json: the name, icon, table heading and KC label for each.
+const KINDS = { raids: ['Raids', 'chambers_of_xeric', 'Raid', 'Raid KC'], waves: ['Waves', 'sol_heredit', 'Challenge', 'Wave KC'], bosses: ['Bosses', 'vorkath', 'Boss', 'Boss KC'], skilling: ['Skilling Bosses', 'tempoross', 'Boss', 'Skilling Boss KC'] };
 const PARTS = ['PvM', 'Raids and waves', 'Collection log', 'Skilling', 'Events'];
 const tierIcon = t => t < 0 ? 'ca' : 'ca_' + TIERS[t].toLowerCase();
 const caIcon = t => icon(tierIcon(t), t < 0 ? 'No tier yet' : TIERS[t]);
@@ -55,12 +57,12 @@ const when = t => `<time datetime="${t}" title="${esc(new Date(t).toLocaleString
 const RICH = 1e7;   // drops worth this much get a gold border
 // Drops and log slots, laid out like the in-game Collection Log.
 const itemGrid = items => `<div class="slots">${items.map(a => `<div class="slot${a.gp >= RICH ? ' rich' : ''}"><img src="data/items/${a.item}.png" alt="" data-fallback="log"><b>${esc(a.text)}</b>
-  <span>${personName(a.p)}</span><span class="muted">${a.gp ? `<span class="green">${short(a.gp)}</span> ` : a.k === 'log' ? 'Log slot ' : ''}${when(a.t)}</span></div>`).join('')}</div>`;
+  ${a.p ? `<span>${personName(a.p)}</span>` : ''}<span class="muted">${a.gp ? `<span class="green">${short(a.gp)}</span> ` : a.k === 'log' ? 'Log slot ' : ''}${when(a.t)}</span></div>`).join('')}</div>`;
 const newsList = items => `<ul class="feed">${items.map(a => {
   const img = icon(a.k === 'ca' ? 'ca_' + a.tier.toLowerCase() : a.k === 'join' ? 'new_fish' : a.icon || 'overall');
   const what = `<b class="yellow">${esc(a.text)}</b>`;
   const text = a.k === 'ca' ? `completed ${what}` : a.k === 'join' || a.text.startsWith('maxed') ? esc(a.text) : `reached ${what}`;
-  return `<li>${img}<span>${personName(a.p)} ${text}</span>${when(a.t)}</li>`;
+  return `<li>${img}<span>${a.p ? personName(a.p) + ' ' + text : text.replace(/^./, c => c.toUpperCase())}</span>${when(a.t)}</li>`;
 }).join('')}</ul>`;
 function feedList(all, items = 12, news = 8) {
   const drops = all.filter(a => a.item).slice(0, items), rest = all.filter(a => !a.item).slice(0, news);
@@ -86,8 +88,8 @@ function home(kind = 'all') {
   const picks = D.feed.filter(a => kind === 'all' || a.k === kind || (kind === 'log' && a.slot));
   return `<div class="stack">
   <div class="hero"><div class="big">${num(sum(month, D.raids))}</div><h1>raids completed in ${monthName(label)}</h1><p>It's funny if you know the lore.</p></div>
-  <div class="tiles">
-    ${tile('sol_heredit', num(sum(month, D.waves)), 'wave challenges', 'raids')}
+  <div class="tiles three">
+    ${['waves', 'bosses', 'skilling'].map(k => tile(KINDS[k][1], kcSum(month, D[k]), KINDS[k][3], 'raids/' + k)).join('')}
     ${tile('ehb', num(clanSum('month', 'ehb')), 'hours bossed', 'boards/ehb/month')}
     ${tile('log', num(clanSum('month', 'collections_logged')), 'new log slots', 'boards/collections_logged/month')}
     ${tile('role_owner', D.players.length, 'clan members', 'members')}
@@ -109,19 +111,20 @@ function home(kind = 'all') {
 // Filter name in the address, its label and the account type it shows.
 const FILTERS = [['everyone', 'All'], ['mains', 'Mains', 'regular'], ['irons', 'Irons', 'ironman'], ['hardcores', 'Hardcores', 'hardcore'], ['ultimates', 'Ultimates', 'ultimate'], ['groups', 'Groups', 'group']];
 function boards(m = 'ehb', period = 'all', filter = 'everyone') {
-  const metrics = ['ehb', 'raids', 'waves', 'collections_logged', 'ehp', ...D.raids, ...D.waves];
+  const main = ['ehb', ...Object.keys(KINDS), 'collections_logged', 'ehp'], metrics = [...main, ...Object.keys(KINDS).flatMap(k => D[k])];
   if (!metrics.includes(m)) m = 'ehb';
   const field = { all: 'now', year: 'year', month: 'month' };
   if (!Object.hasOwn(field, period)) period = 'all';
-  const groups = { raids: ['All raids', 'chambers_of_xeric'], waves: ['All waves', 'sol_heredit'] };
-  const name = k => groups[k]?.[0] || metricName(k);
-  const value = p => sum(p[field[period]], groups[m] ? D[m] : [m]);
+  const name = k => KINDS[k] ? `All ${KINDS[k][3]}` : metricName(k);
+  const option = k => `<option value="${k}"${k === m ? ' selected' : ''}>${esc(name(k))}</option>`;
+  const byLabel = list => [...list].sort((a, b) => metricName(a).localeCompare(metricName(b)));
+  const value = p => sum(p[field[period]], KINDS[m] ? D[m] : [m]);
   const type = FILTERS.find(f => f[0] === filter)?.[2];
   if (!type) filter = 'everyone';
   const list = type ? D.players.filter(p => p.type === type) : D.players;
   const best = !type && D.records[m];   // records are only kept for the whole clan
-  return `<div class="stack">${pageHead('Leaderboards')}<section class="panel"><h2>${icon(groups[m]?.[1] || m)}${esc(name(m))}</h2>
-  <div class="tools"><label for="metric">Show</label><select id="metric" data-rest="${period}/${filter}">${metrics.map(k => `<option value="${k}"${k === m ? ' selected' : ''}>${esc(name(k))}</option>`).join('')}</select></div>
+  return `<div class="stack">${pageHead('Leaderboards')}<section class="panel"><h2>${icon(KINDS[m]?.[1] || m)}${esc(name(m))}</h2>
+  <div class="tools"><label for="metric">Show</label><select id="metric" data-rest="${period}/${filter}">${main.map(option).join('')}${Object.entries(KINDS).map(([k, [n]]) => `<optgroup label="${n}">${(k === 'bosses' ? byLabel(D[k]) : D[k]).map(option).join('')}</optgroup>`).join('')}</select></div>
   ${chips([['month', monthName(thisMonth())], ['year', D.year.label], ['all', 'All time']].map(([k, n]) => [`boards/${m}/${k}/${filter}`, n]), `boards/${m}/${period}/${filter}`)}
   ${chips(FILTERS.map(([k, n, t]) => [`boards/${m}/${period}/${k}`, n, t && t !== 'regular' ? 'type_' + t : '']), `boards/${m}/${period}/${filter}`)}
   ${board(list, value)}
@@ -130,28 +133,30 @@ function boards(m = 'ehb', period = 'all', filter = 'everyone') {
     `<tr><td>Best ${k}</td><td>${whoName(best[k][0][0])}</td><td class="muted wide">${day(best[k][0][2])}</td><td class="n">${num(best[k][0][1])}</td></tr>`).join('')}</tbody></table></div></section>` : ''}</div>`;
 }
 
-/* ------------------------------------------------------------ Raids and waves */
-function raids() {
-  const label = thisMonth(), month = D.months[label].kc, year = D.year;
+/* ------------------------------------------------------------ PvM */
+const kcCell = n => n === undefined ? '–' : num(n);   // not read from Wise Old Man yet
+const complete = (box, list) => list.every(m => m in box);
+const kcSum = (box, list) => complete(box, list) ? num(sum(box, list)) : '–';
+function pvm(kind) {
+  if (!Object.hasOwn(KINDS, kind)) kind = 'raids';
+  const [name, img, unit, kc] = KINDS[kind], all = D[kind], label = thisMonth(), month = D.months[label].kc, year = D.year;
+  const list = kind === 'bosses' ? [...all].sort((a, b) => (year.kc[b] || 0) - (year.kc[a] || 0) || metricName(a).localeCompare(metricName(b))) : all;
   const months = Object.entries(D.months).filter(([k]) => k.startsWith(year.label)).sort();
-  const table = (name, one, list) => `<section class="panel"><h2>${name}</h2><div class="scroll"><table><thead><tr><th>${one}</th><th class="n">${monthName(label, 'short')}</th><th class="n">${year.label}</th><th class="n wide">All time</th></tr></thead><tbody>
-    ${list.map(m => `<tr><td><a class="who" href="#boards/${m}/month">${metric(m)}</a></td><td class="n">${num(month[m])}</td><td class="n">${num(year.kc[m])}</td><td class="n wide">${num(D.allTime[m])}</td></tr>`).join('')}
-    <tr class="sum"><td>Total</td><td class="n">${num(sum(month, list))}</td><td class="n">${num(sum(year.kc, list))}</td><td class="n wide">${num(sum(D.allTime, list))}</td></tr></tbody></table></div></section>`;
-  const chart = (name, list) => {
-    const top = Math.max(1, ...months.map(([, v]) => sum(v.kc, list)));
-    return `<section class="panel"><h2>${name} by month, ${year.label}</h2><div class="chart">${months.map(([k, v]) => {
-      const n = sum(v.kc, list);
-      return `<div${v.current ? ' class="now"' : ''} title="${monthName(k)}: ${num(n)}"><b>${num(n)}</b><i style="height:${n / top * 75}%"></i><span>${monthName(k, 'short').slice(0, 3)}</span></div>`;
-    }).join('')}</div></section>`;
-  };
-  return `<div class="stack">${pageHead('Raids & Waves')}<div class="tiles">
-    ${tile('chambers_of_xeric', num(sum(month, D.raids)), `raids in ${monthName(label)}`, 'boards/raids/month')}${tile('chambers_of_xeric', num(sum(year.kc, D.raids)), `raids in ${year.label}`, 'boards/raids/year')}
-    ${tile('sol_heredit', num(sum(month, D.waves)), `waves in ${monthName(label)}`, 'boards/waves/month')}${tile('sol_heredit', num(sum(year.kc, D.waves)), `waves in ${year.label}`, 'boards/waves/year')}</div>
-  <div class="half">${table('Raids', 'Raid', D.raids)}${table('Waves', 'Challenge', D.waves)}</div>
-  <div class="half">${chart('Raids', D.raids)}${chart('Waves', D.waves)}</div>
-  <div class="half"><section class="panel"><h2>Top raiders, ${monthName(label)}<a href="#boards/raids/month">See all</a></h2>${board(D.players, p => sum(p.month, D.raids), 10)}</section>
-  <section class="panel"><h2>Top raiders, ${year.label}<a href="#boards/raids/year">See all</a></h2>${board(D.players, p => sum(p.year, D.raids), 10)}</section></div>
-  <section class="panel"><h2>About these totals</h2><p class="note">They cover current members and only count completions Wise Old Man saw. ${D.fresh} of ${D.players.length} members were updated there in the last 7 days, so the real totals are likely higher. The months can add up to less than the year, because kills made between two updates in different months only count towards the year.</p></section></div>`;
+  const known = months.filter(([, v]) => complete(v.kc, all)), top = Math.max(1, ...known.map(([, v]) => sum(v.kc, all)));
+  const table = `<section class="panel"><h2>${icon(img)}${name}</h2><div class="scroll"><table><thead><tr><th>${unit}</th><th class="n">${monthName(label, 'short')}</th><th class="n">${year.label}</th><th class="n wide">All time</th></tr></thead><tbody>
+    ${list.map(m => `<tr><td><a class="who" href="#boards/${m}/month">${metric(m)}</a></td><td class="n">${kcCell(month[m])}</td><td class="n">${kcCell(year.kc[m])}</td><td class="n wide">${kcCell(D.allTime[m])}</td></tr>`).join('')}
+    <tr class="sum"><td>Total KC</td><td class="n">${kcSum(month, all)}</td><td class="n">${kcSum(year.kc, all)}</td><td class="n wide">${kcSum(D.allTime, all)}</td></tr></tbody></table></div>${complete(D.allTime, all) && complete(month, all) ? '' : '<p class="note">A dash means the KC is still being collected. It fills in over the next few hourly updates.</p>'}</section>`;
+  const chart = `<section class="panel"><h2>${kc} by month, ${year.label}</h2><div class="chart">${months.map(([k, v]) => {
+    const n = sum(v.kc, all);
+    if (!complete(v.kc, all)) return `<div title="${monthName(k)}: still being collected"><b>–</b><span>${monthName(k, 'short').slice(0, 3)}</span></div>`;
+    return `<div${v.current ? ' class="now"' : ''} title="${monthName(k)}: ${num(n)}"><b><span class="wide">${n >= 1e4 ? short(n) : num(n)}</span><span class="narrow">${n >= 1e3 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0) + 'K' : n}</span></b><i style="height:${n / top * 75}%"></i><span>${monthName(k, 'short').slice(0, 3)}</span></div>`;
+  }).join('')}</div>${known.length < months.length ? '<p class="note">A dash means that month is still being collected.</p>' : ''}</section>`;
+  const best = (period, when) => `<section class="panel"><h2>Most ${kc}, ${when}<a href="#boards/${kind}/${period}">See all</a></h2>${board(D.players, p => sum(p[period], all), 10)}</section>`;
+  const tops = [best('month', monthName(label)), best('year', year.label)], long = list.length > 20;
+  return `<div class="stack">${pageHead('PvM')}<div class="tiles">
+    ${Object.entries(KINDS).map(([k, [, i, , n]]) => tile(i, kcSum(month, D[k]), `${n} in ${monthName(label)}`, 'raids/' + k, k === kind)).join('')}</div>
+  ${long ? `<div class="half">${table}<div class="stack">${chart}${tops.join('')}</div></div>` : `<div class="half">${table}${chart}</div><div class="half">${tops.join('')}</div>`}
+  <section class="panel"><h2>About these totals</h2><p class="note">KC means completions, so one Colosseum, Inferno or Fight Caves run counts once, not once per wave. The totals cover current members and only count what Wise Old Man saw. ${D.fresh} of ${D.players.length} members were updated there in the last 7 days, so the real totals are likely higher. The months can add up to less than the year, because kills made between two updates in different months only count towards the year.${kind === 'bosses' ? ' Regular bosses take turns being updated, so each one can be a few hours old.' : ''}</p></section></div>`;
 }
 
 /* ------------------------------------------------------------ Combat achievements */
@@ -212,9 +217,9 @@ function members(tab) {
 function player(name = '') {
   const p = byName(name);
   if (!p) return `<div class="stack">${pageHead('Player not found')}<section class="panel"><p>${esc(name)} isn't in the clan's Wise Old Man group. <a href="#members">See all members</a></p></section></div>`;
-  const rows = [...D.raids, ...D.waves].filter(m => p.now[m]), rp = p.rp, month = monthName(thisMonth());
+  const kinds = Object.entries(KINDS).map(([k, [n]]) => [n, D[k].filter(m => p.now[m]).sort((a, b) => k === 'bosses' ? p.now[b] - p.now[a] : 0)]).filter(([, l]) => l.length), rp = p.rp, month = monthName(thisMonth());
   const placed = D.events.flatMap(e => { const i = (e.rows || []).findIndex(r => r[0] === p.name); return i < 0 ? [] : [[e, i + 1, e.rows[i][1]]]; });
-  const feed = D.feed.filter(a => a.p.toLowerCase() === p.name.toLowerCase()).slice(0, 10);
+  const feed = p.feed || [];
   const place = D.players.filter(q => total(q) > total(p)).length + 1;
   const tiles = [tile('ehb', num(p.now.ehb), 'hours bossed'), tile('chambers_of_xeric', num(sum(p.now, D.raids)), 'raids'), tile('overall', short(p.exp), 'total XP'),
     ...rp ? [tile(tierIcon(rp.ca.tier), num(rp.ca.points), 'CA points'), tile('log', num(rp.log[0]), `of ${num(rp.log[1])} log slots`),
@@ -224,12 +229,12 @@ function player(name = '') {
     <span class="links"><a href="https://wiseoldman.net/players/${encodeURIComponent(p.name)}">Wise Old Man</a>${rp ? `<a href="https://www.runeprofile.com/${encodeURIComponent(p.name)}">RuneProfile</a>` : ''}</span>`;
   return `<div class="stack">${pageHead(p.name, about, icon('role_' + p.role, title(p.role)))}<div class="tiles">${tiles.join('')}</div>
     <p class="note">Wise Old Man last updated this player ${ago(p.updated)}.${rp ? ` RuneProfile synced ${ago(rp.updated)}.` : ' Sync with the RuneProfile plugin to add combat achievements, quests and diaries.'}</p>
-  <div class="half"><div class="stack"><section class="panel"><h2>Raids and waves</h2>${rows.length ? `<div class="scroll"><table><thead><tr><th></th><th class="n">${month.slice(0, 3)}</th><th class="n">${D.year.label}</th><th class="n">All time</th></tr></thead><tbody>${rows.map(m =>
-    `<tr><td>${metric(m)}</td><td class="n">${num(p.month[m])}</td><td class="n">${num(p.year[m])}</td><td class="n">${num(p.now[m])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No ranked completions yet.</p>'}</section>
+  <div class="half"><div class="stack"><section class="panel"><h2>Kill count</h2>${kinds.length ? `<div class="scroll"><table>${kinds.map(([n, rows]) => `<thead><tr><th>${n}</th><th class="n">${month.slice(0, 3)}</th><th class="n">${D.year.label}</th><th class="n">All time</th></tr></thead><tbody>${rows.map(m =>
+    `<tr><td>${metric(m)}</td><td class="n">${num(p.month[m])}</td><td class="n">${num(p.year[m])}</td><td class="n">${num(p.now[m])}</td></tr>`).join('')}</tbody>`).join('')}</table></div>` : '<p class="muted">No ranked KC yet.</p>'}</section>
   <section class="panel"><h2>Competitions</h2>${placed.length ? `<div class="scroll"><table><tbody>${placed.map(([e, i, v]) => `<tr class="r${i}"><td class="rank">${i}</td><td><a class="who" href="#events/${e.id}">${icon(e.metric)}${esc(eventName(e))}</a></td><td class="n">${short(v)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No results yet.</p>'}</section></div>
   <div class="stack"><section class="panel"><h2>Shark Score, ${month}</h2>${p.score ? `<p class="lead"><b class="yellow">${num(total(p))}</b> points, ranked ${place}</p><table><tbody>${PARTS.map((n, i) => `<tr><td>${n}</td><td class="n">${num(p.score[i])}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No points yet this month.</p>'}</section>
   ${rp ? `<section class="panel"><h2>Combat achievements</h2><div class="lead">${caBar(rp.ca)}</div><table><tbody>${TIERS.map((t, i) => `<tr><td><span class="metric">${icon(tierIcon(i))}${t}</span></td><td class="n">${rp.ca.done[i]} / ${rp.ca.total[i]}</td></tr>`).join('')}</tbody></table></section>` : ''}
-  <section class="panel"><h2>Recent activity</h2>${feed.length ? feedList(feed, 8, 8) : '<p class="muted">Nothing recent.</p>'}</section></div></div></div>`;
+  <section class="panel"><h2>Recent activity</h2>${feed.length ? feedList(feed, 99, 8) : '<p class="muted">Nothing recent.</p>'}</section></div></div></div>`;
 }
 
 /* ------------------------------------------------------------ Events */
@@ -255,7 +260,7 @@ function events(id) {
 /* ------------------------------------------------------------ Page */
 // Each page: its name, a short name for the phone menu, its icon and the function that draws it.
 const PAGES = {
-  home: ['Home', 'Home', 'overall', home], boards: ['Leaderboards', 'Ranks', 'ehb', boards], raids: ['Raids & Waves', 'Raids', 'chambers_of_xeric', raids],
+  home: ['Home', 'Home', 'overall', home], boards: ['Leaderboards', 'Ranks', 'ehb', boards], raids: ['PvM', 'PvM', 'chambers_of_xeric', pvm],
   ca: ['Combat', 'Combat', 'ca_grandmaster', combat], score: ['Shark Score', 'Score', 'harpoon', score], members: ['Members', 'Members', 'role_owner', members],
   events: ['Events', 'Events', 'theatre_of_blood', events], player: [null, null, null, player],
 };

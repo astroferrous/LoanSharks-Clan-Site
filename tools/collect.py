@@ -7,8 +7,9 @@ copy, so one failed request never blanks the site.
 Optional environment variables:
   WOM_API_KEY     raises the Wise Old Man limit (the collector keeps its own pace)
   WOM_GROUP_CODE  group verification code; asks WOM once a day to refresh members
-  BACKFILL        requests per run spent filling in past months (default 200, a whole year)
-  RP_ACCOUNTS     known RuneProfile accounts refreshed per run (default 40); new ones are always read
+  BACKFILL        requests per run spent filling in past months (default 120)
+  BOSSES          regular bosses refreshed per run, three requests each (default 12); up to twice as many while some have no figures
+  RP_ACCOUNTS     known RuneProfile accounts refreshed per run, two requests each (default 40); new ones are always read
 """
 import calendar, json, os, re, sys, threading, time, traceback
 import urllib.error, urllib.parse, urllib.request
@@ -20,8 +21,12 @@ DATA = ROOT / "data"
 CFG = json.loads((ROOT / "config.json").read_text(encoding="utf8"))
 NOW = datetime.now(timezone.utc)
 UA = "osrs-clan-site/1.0"
-KC = CFG["raids"] + CFG["waves"]
+KC = CFG["raids"] + CFG["waves"]   # what the Shark Score counts
+HOURLY = KC + CFG["skilling"]
+EVERY = HOURLY + CFG["bosses"]
 CORE = ["ehb", "ehp", "collections_logged"]
+# RuneProfile activity shown on the pages
+SHOWN = "valuable_drop,new_item_obtained,combat_achievement_tier_reached,achievement_diary_tier_completed,maxed,level_up"
 TIERS = ["Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"]
 
 
@@ -107,6 +112,15 @@ def gained(metric, start, end):
     return {key(r["player"]["displayName"]): round(r["data"]["gained"], 2) for r in rows if r["data"]["gained"] > 0}
 
 
+def boss_queue(w, limit):
+    """Regular bosses to read this run: any without figures for this month first, then the longest unread."""
+    read = w.get("read", {})
+    month = w.get("month", {}) if w.get("month", {}).get("label") == NOW.strftime("%Y-%m") else {}
+    missing = [m for m in CFG["bosses"] if m not in w.get("now", {}) or m not in month]
+    rest = sorted((m for m in CFG["bosses"] if m not in missing), key=lambda m: read.get(m, ""))
+    return (missing[: limit * 2] + rest)[: max(limit, min(len(missing), limit * 2))]
+
+
 def month_range(label):
     year, month = map(int, label.split("-"))
     start = datetime(year, month, 1, tzinfo=timezone.utc)
@@ -182,29 +196,34 @@ def collect_wom(state, failures):
 
     def backfill():
         """Finished months never change, so each is fetched once and kept."""
-        budget = int(os.environ.get("BACKFILL", 200))
+        budget = int(os.environ.get("BACKFILL", 120))
         months = w.setdefault("months", {})
         labels = [f"{NOW.year}-{m:02d}" for m in range(NOW.month - 1, 0, -1)]
         if NOW.month == 1:
             labels = [f"{NOW.year - 1}-12"]
-        for label in labels:
-            for metric in KC + CORE:
-                if metric in months.get(label, {}):
-                    continue
-                if budget <= 0:
-                    return
-                budget -= 1
-                values = gained(metric, *month_range(label))
-                months.setdefault(label, {})[metric] = values
+        for metrics in (KC + CORE, CFG["skilling"], CFG["bosses"]):
+            for label in labels:
+                for metric in metrics:
+                    if metric in months.get(label, {}):
+                        continue
+                    if budget <= 0:
+                        return
+                    budget -= 1
+                    values = gained(metric, *month_range(label))
+                    months.setdefault(label, {})[metric] = values
 
     step("member refresh", refresh_members, failures)
     step("members", group, failures)
     step("milestones", feed, failures)
     month_start = datetime(NOW.year, NOW.month, 1, tzinfo=timezone.utc)
-    for metric in KC + CORE:
+    queue = boss_queue(w, int(os.environ.get("BOSSES", 12)))
+    for metric in HOURLY + CORE + queue:
+        before = len(failures)
         step(f"totals {metric}", lambda: hiscores(metric), failures)
         step(f"month {metric}", lambda: window("month", this_month, metric, month_start), failures)
         step(f"year {metric}", lambda: window("year", str(NOW.year), metric, datetime(NOW.year, 1, 1, tzinfo=timezone.utc)), failures)
+        if len(failures) == before:
+            w.setdefault("read", {})[metric] = iso(datetime.now(timezone.utc))
     step("week ehb", lambda: window("week", "week", "ehb", NOW - timedelta(days=7)), failures)
     step("competitions", competitions, failures)
     step("records", records, failures)
@@ -246,16 +265,17 @@ def collect_rp(state, failures):
             active.setdefault(key(a["account"]["username"]), parse(a["createdAt"]))
         def order(name):
             old = r["accounts"].get(key(name))
-            if not old:
+            if not old or "feed" not in old:
                 return (0, "")
             changed = key(name) in active and active[key(name)] > parse(old["read"])
             return (1 if changed else 2, old["read"])
         failed = 0
         roster = sorted(r.get("roster", []), key=order)
-        new = sum(key(n) not in r["accounts"] for n in roster)
+        new = sum("feed" not in r["accounts"].get(key(n), {}) for n in roster)
         for name in roster[: max(new, int(os.environ.get("RP_ACCOUNTS", 40)))]:
             try:
-                a = RP.get("/accounts/" + urllib.parse.quote(name))
+                path = "/accounts/" + urllib.parse.quote(name)
+                a, own = RP.get(path), RP.get(path + "/activities", limit=50, activityTypes=SHOWN)["activities"]
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     continue
@@ -270,6 +290,7 @@ def collect_rp(state, failures):
                 "log": [a["collectionLog"]["obtained"], a["collectionLog"]["total"]],
                 "quests": [a["quests"]["earnedPoints"], a["quests"]["totalPoints"]],
                 "diaries": [sum(d["completed"] for d in a["achievementDiaries"]), sum(d["total"] for d in a["achievementDiaries"])],
+                "feed": own,
             }
 
     step("RuneProfile members", roster, failures)
@@ -340,16 +361,23 @@ def scores(box, comps, label):
 
 
 def build_feed(state):
-    out = []
-    for a in state["rp"]["feed"]:
+    """The clan feed joined with each account's own history, newest first."""
+    out, seen = [], set()
+    own = [dict(a, account={"username": acc["name"]}) for acc in state["rp"].get("accounts", {}).values() for a in acc.get("feed", [])]
+    for a in state["rp"]["feed"] + own:
+        mark = (key(a["account"]["username"]), a["type"], a["createdAt"])
+        if mark in seen:
+            continue
+        seen.add(mark)
         p, kind, d, e = a["account"]["username"], a["type"], a["data"], a.get("enriched") or {}
         item = {"p": p, "t": iso(parse(a["createdAt"]))}
         if kind in ("valuable_drop", "new_item_obtained"):
             item |= {"k": "drop" if kind == "valuable_drop" else "log", "item": d["itemId"], "text": e.get("itemName", "an item")}
             if kind == "valuable_drop":
                 item["gp"] = d["value"]
-        elif kind == "combat_achievement_tier_completed":
-            item |= {"k": "ca", "tier": e.get("tierName", ""), "text": f"{e.get('tierName', '')} combat achievements".strip()}
+        elif kind == "combat_achievement_tier_reached" and 1 <= d["tierId"] <= len(TIERS):
+            tier = TIERS[d["tierId"] - 1]
+            item |= {"k": "ca", "tier": tier, "text": f"{tier} combat achievements"}
         elif kind == "achievement_diary_tier_completed":
             item |= {"k": "milestone", "icon": "diary", "text": " ".join(v for v in [e.get("areaName"), e.get("tierName")] if v) + " diary"}
         elif kind == "maxed":
@@ -372,7 +400,23 @@ def build_feed(state):
             twin["k"], twin["slot"] = "drop", True
         else:
             merged.append(a)
-    return merged[:150]
+    return merged
+
+
+def player_feed(rows, month):
+    """The latest of each sort, plus every drop this month worth 10M or more, so a purple isn't pushed out by log slots."""
+    items, news = [a for a in rows if "item" in a], [a for a in rows if "item" not in a]
+    return [a for i, a in enumerate(items) if i < 12 or ((a.get("gp") or 0) >= 1e7 and a["t"][:7] == month)] + news[:8]
+
+
+def clan_feed(rows):
+    """The newest 50 of each kind, so every Home filter has something to show."""
+    counts, out = {}, []
+    for a in rows:
+        counts[a["k"]] = counts.get(a["k"], 0) + 1
+        if counts[a["k"]] <= 50:
+            out.append(a)
+    return out
 
 
 def fetch_item_icons(feed):
@@ -399,31 +443,36 @@ def build(state, failures):
     month = w.get("month", {}) if w.get("month", {}).get("label") == label else {}
     year = w.get("year", {}) if w.get("year", {}).get("label") == str(NOW.year) else {}
     current = scores(month, comps, label)
-    pick = lambda box, n: {m: box[m][n] for m in KC + CORE if n in box.get(m, {})}
+    pick = lambda box, n: {m: box[m][n] for m in EVERY + CORE if n in box.get(m, {})}
+    rows = build_feed(state)
+    by_player = {}
+    for a in rows:
+        by_player.setdefault(key(a["p"]), []).append({k: v for k, v in a.items() if k != "p"})
     players = []
     for m in w["members"]:
         n = key(m["name"])
         p = dict(m, now=pick(w.get("now", {}), n), month=pick(month, n), year=pick(year, n),
                  week=w.get("week", {}).get("ehb", {}).get(n, 0), score=current.get(n))
         p["type"] = account_type(m["type"], rp.get("types", {}).get(n))
+        p["feed"] = player_feed(by_player.get(n, []), label)
         a = rp["accounts"].get(n)
         if a and (sum(a["ca"]) or a["log"][0]):  # linked but never synced reads as all zeroes
             p["rp"] = {"ca": combat_achievements(a), "log": a["log"], "quests": a["quests"], "diaries": a["diaries"], "updated": iso(parse(a["updated"]))}
         players.append(p)
     display = {key(m["name"]): m["name"] for m in w["members"]}
-    total = lambda box: {m: round(sum(box.get(m, {}).values())) for m in KC}
+    total = lambda box: {m: round(sum(box[m].values())) for m in EVERY if m in box}   # one not read yet is left out
     months = {}
     for past, box in sorted(w.get("months", {}).items()):
         if all(m in box for m in KC + CORE):
             top = sorted(((sum(v), n) for n, v in scores(box, comps, past).items() if n in display), reverse=True)[:3]
             months[past] = {"kc": total(box), "top": [[display[n], round(s, 1)] for s, n in top]}
     months[label] = {"kc": total(month), "current": True}
-    feed = build_feed(state)
-    fetch_item_icons(feed)
+    feed = clan_feed(rows)
+    fetch_item_icons(feed + [a for p in players for a in p["feed"]])
     fresh = sum(1 for m in w["members"] if m["updated"] and NOW - parse(m["updated"]) < timedelta(days=7))
     site = {
         "generated": iso(NOW), "discord": state.get("discord"), "late": failures, "clan": CFG["clan"], "group": CFG["womGroup"], "fresh": fresh,
-        "raids": CFG["raids"], "waves": CFG["waves"], "scoreRules": CFG["score"], "roles": w.get("roles", []),
+        "raids": CFG["raids"], "waves": CFG["waves"], "bosses": CFG["bosses"], "skilling": CFG["skilling"], "scoreRules": CFG["score"], "roles": w.get("roles", []),
         "players": players, "months": months, "year": {"label": str(NOW.year), "kc": total(year)},
         "allTime": total(w.get("now", {})), "feed": feed, "records": w.get("records", {}),
         "events": sorted(comps.values(), key=lambda c: c["start"], reverse=True),

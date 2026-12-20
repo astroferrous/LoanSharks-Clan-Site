@@ -5,8 +5,8 @@ The home page for the LoanSharks Old School RuneScape clan. It joins the clan's 
 | Page | What it shows |
 |---|---|
 | **Home** | This month's totals, the latest drops, log slots and milestones, Discord and the last competition |
-| **Leaderboards** | EHB, EHP, collection log, raids and waves by month, year or all time, filtered by account type, with best days, weeks and months |
-| **Raids & Waves** | Clan totals by month and year for the four raids, the Colosseum, the Inferno and the Fight Caves |
+| **Leaderboards** | EHB, EHP, collection log and KC by month, year or all time, filtered by account type, with best days, weeks and months |
+| **PvM** | Clan KC by month and year for Raids, Waves (Colosseum, Inferno, Fight Caves), Bosses and Skilling Bosses |
 | **Combat Achievements** | How many members hold each tier, and everyone ranked by points |
 | **Shark Score** | A monthly score out of 100, its rules and past winners |
 | **Members** | Everyone in the Wise Old Man group, each with their own profile, and a New Fish tab for anyone who joined in the last 30 days |
@@ -18,7 +18,7 @@ The home page for the LoanSharks Old School RuneScape clan. It joins the clan's 
 2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
 3. In **Actions → Update and publish**, choose **Run workflow**. After that it runs by itself every hour.
 
-The first run takes about 15 minutes because it reads every past month of the year and every RuneProfile account. Finished months are kept, so later runs take about 5 minutes.
+The first few runs take about 15 minutes each because they also read past months and every RuneProfile account, a share at a time. Finished months are kept, so later runs take about 6 minutes. Regular bosses take turns, 12 per run, so each is read about every 5 hours.
 
 ### Optional secrets
 
@@ -39,7 +39,7 @@ The workflow keeps the data on a `data` branch with a single commit that it repl
 
 ## Change things
 
-- `config.json`: Shark Score points and caps, which raids and waves count, the group and the Discord invite.
+- `config.json`: Shark Score points and caps, which bosses belong to Raids, Waves, Bosses and Skilling Bosses, the group and the Discord invite.
 - `js/config.js`: event site links.
 
 Combat achievements, quests and diaries only exist for members who sync with the RuneProfile plugin. Others are left off those boards instead of shown as zero.

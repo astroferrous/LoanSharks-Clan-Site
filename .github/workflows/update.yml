@@ -53,7 +53,7 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html assets css js data _site/
-          rm -rf _site/data/.git _site/data/state.json
+          rm -rf _site/data/.git _site/data/state.json _site/data/site.js
       - uses: actions/upload-pages-artifact@v3
       - id: deploy
         uses: actions/deploy-pages@v4

@@ -263,22 +263,56 @@ document.addEventListener('input', e => {
   $('#found').textContent = `${n} member${n === 1 ? '' : 's'}`;
 });
 
+// The last good stats are kept in this browser, so a failed load shows those instead of an empty page.
+const SAVED = 'loansharks-stats';
+function show(next) {
+  const before = D, changed = next.generated !== D?.generated;
+  D = next;
+  try { if (changed && !document.activeElement?.matches('#search, #metric')) route(); }
+  catch (e) { D = before; throw e; }
+}
+function showSaved() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED));
+    if (saved) show(saved);
+  } catch (e) {   // blocked, damaged, or saved by an older version of the site
+    console.warn('The saved stats were skipped.', e);
+    view.innerHTML = '';
+    try { localStorage.removeItem(SAVED); } catch { }
+  }
+}
+// Browsers won't fetch files for a page opened straight from a folder, so there the same stats load as a script.
+const fromFolder = () => new Promise((resolve, reject) => {
+  const script = document.createElement('script');
+  script.src = 'data/site.js?' + Date.now();
+  script.onload = () => { script.remove(); resolve(window.SITE_DATA); };
+  script.onerror = () => { script.remove(); reject(Error('data/site.js is missing')); };
+  document.head.append(script);
+});
+async function latest() {
+  if (location.protocol === 'file:') return fromFolder();
+  const r = await fetch('data/site.json', { cache: 'no-cache' });
+  if (!r.ok) throw Error(`site.json returned ${r.status}`);
+  return r.json();
+}
 async function refresh() {
   const status = $('.status');
+  let failed = false;
   try {
-    const r = await fetch('data/site.json', { cache: 'no-cache' });
-    if (!r.ok) throw Error(`site.json returned ${r.status}`);
-    const next = await r.json(), changed = next.generated !== D?.generated;
-    D = next;
-    if (changed && !document.activeElement?.matches('#search, #metric')) route();
+    const next = await latest();
+    show(next);
+    try { localStorage.setItem(SAVED, JSON.stringify(next)); } catch { }   // storage can be full or turned off
   } catch (e) {
     console.error(e);
+    failed = true;
     if (!D) { status.textContent = "The clan's stats couldn't be loaded. Try refreshing the page."; status.classList.add('old'); return; }
   }
   const old = Date.now() - new Date(D.generated) > 3 * 36e5;
-  status.textContent = `Updated ${ago(D.generated)}${old ? '. The hourly update looks delayed.' : ''}`;
-  status.classList.toggle('old', old);
+  status.textContent = failed ? `Couldn't get the latest stats, so these are the saved ones from ${ago(D.generated)}. Trying again every 5 minutes.`
+    : `Updated ${ago(D.generated)}${old ? '. The hourly update looks delayed.' : ''}`;
+  status.classList.toggle('old', failed || old);
 }
 addEventListener('hashchange', route);
+showSaved();
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 5 * 6e4);

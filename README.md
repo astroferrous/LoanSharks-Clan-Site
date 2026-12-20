@@ -29,11 +29,11 @@ Add these in **Settings → Secrets and variables → Actions**.
 
 ## How the hourly update works
 
-`tools/collect.py` needs only Python. It makes one request at a time to each site, about 18 a minute to Wise Old Man and 26 to RuneProfile, both under their limits. Visitors never call either API. If a request fails, that section keeps its last good data.
+`tools/collect.py` needs only Python. It makes one request at a time to each site, about 18 a minute to Wise Old Man and 26 to RuneProfile, both under their limits. Visitors never call either API. If a request fails, that section keeps its last good data. Each visitor's browser also keeps the last stats it loaded and shows those if a later load fails.
 
 The workflow keeps the data on a `data` branch with a single commit that it replaces each hour. Don't delete that branch: it holds the finished months.
 
-- Try it locally: `python tools/collect.py`, then `python -m http.server` and open the address it prints.
+- Try it locally: `python tools/collect.py`, then open `index.html`.
 - Rebuild the page data without any requests: `python tools/collect.py build`
 - Run the tests: `python -m unittest discover tests`
 

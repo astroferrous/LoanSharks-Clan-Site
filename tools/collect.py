@@ -410,13 +410,16 @@ def build(state, failures):
     feed = build_feed(state)
     fetch_item_icons(feed)
     fresh = sum(1 for m in w["members"] if m["updated"] and NOW - parse(m["updated"]) < timedelta(days=7))
-    save("site.json", {
+    site = {
         "generated": iso(NOW), "discord": state.get("discord"), "late": failures, "clan": CFG["clan"], "group": CFG["womGroup"], "fresh": fresh,
         "raids": CFG["raids"], "waves": CFG["waves"], "scoreRules": CFG["score"], "roles": w.get("roles", []),
         "players": players, "months": months, "year": {"label": str(NOW.year), "kc": total(year)},
         "allTime": total(w.get("now", {})), "feed": feed, "records": w.get("records", {}),
         "events": sorted(comps.values(), key=lambda c: c["start"], reverse=True),
-    })
+    }
+    save("site.json", site)
+    # The same stats as a script, for opening index.html straight from the folder.
+    (DATA / "site.js").write_text("window.SITE_DATA=" + (DATA / "site.json").read_text(encoding="utf8") + ";\n", encoding="utf8")
 
 
 def main():

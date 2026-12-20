@@ -21,6 +21,13 @@ class Collect(unittest.TestCase):
                               ("ironman", "hardcore_ironman", "ironman"), ("hardcore", None, "hardcore"), ("regular", "hardcore_main", "regular")]:
             self.assertEqual(c.account_type(wom, rp), want, (wom, rp))
 
+    def test_skills_read_all_first_then_oldest(self):
+        self.assertEqual(c.skill_queue({}, 8), c.SKILLS)
+        read = {s: f"2026-12-20T{i:02d}:00:00Z" for i, s in enumerate(c.SKILLS)}
+        w = {"skills": {s: {} for s in c.SKILLS}, "skillsRead": read | {"sailing": "2026-12-19T00:00:00Z"}}
+        self.assertEqual(c.skill_queue(w, 3), ["sailing", "attack", "hitpoints"])
+        self.assertEqual(len(c.SKILLS), 24)
+
     def test_dates_from_both_apis(self):
         self.assertEqual(c.iso(c.parse("2026-12-20 16:48:06.70695")), "2026-12-20T16:48:06Z")
         self.assertEqual(c.iso(c.parse("2026-12-20T16:48:06.123Z")), "2026-12-20T16:48:06Z")

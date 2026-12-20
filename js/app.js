@@ -19,7 +19,7 @@ const isLive = e => Date.now() >= new Date(e.start) && Date.now() < new Date(e.e
 const TIERS = ['Easy', 'Medium', 'Hard', 'Elite', 'Master', 'Grandmaster'];
 const TYPES = { regular: 'main', ironman: 'ironman', hardcore: 'hardcore ironman', ultimate: 'ultimate ironman', group: 'group ironman' };
 // The four kinds of KC, as listed in config.json: the name, icon, table heading and KC label for each.
-const KINDS = { raids: ['Raids', 'chambers_of_xeric', 'Raid', 'Raid KC'], waves: ['Waves', 'sol_heredit', 'Challenge', 'Wave KC'], bosses: ['Bosses', 'vorkath', 'Boss', 'Boss KC'], skilling: ['Skilling Bosses', 'tempoross', 'Boss', 'Skilling Boss KC'] };
+const KINDS = { raids: ['Raids', 'chambers_of_xeric', 'Raid', 'Raid KC'], waves: ['Waves', 'sol_heredit', 'Challenge', 'Wave KC'], bosses: ['Bosses', 'vorkath', 'Boss', 'Boss KC'], skilling: ['Skilling Bosses', 'tempoross', 'Boss', 'Skilling Boss KC'], clues: ['Clue Scrolls', 'clue_scrolls_all', 'Clue tier', 'Clue KC'] };
 const PARTS = ['PvM', 'Raids and waves', 'Collection log', 'Skilling', 'Events'];
 const tierIcon = t => t < 0 ? 'ca' : 'ca_' + TIERS[t].toLowerCase();
 const caIcon = t => icon(tierIcon(t), t < 0 ? 'No tier yet' : TIERS[t]);
@@ -39,15 +39,24 @@ const pageHead = (name, text = '', img = '') => `<div class="page"><h1>${img}${e
 const meter = (share, kind = '') => `<div class="bar ${kind}"><i style="width:${Math.max(1, share * 100)}%"></i></div>`;
 const tile = (img, value, label, href, on) => `<${href ? `a href="#${href}"${on ? ' aria-current="true"' : ''}` : 'div'} class="tile">${icon(img)}<b>${value}</b><span>${esc(label)}</span></${href ? 'a' : 'div'}>`;
 
+// Column headings that sort the rows under them. Each is [label, class, first click 'up' or 'down', current order].
+const sortHead = cols => `<thead><tr>${cols.map(([h, cls = '', first = 'down', sorted]) =>
+  `<th${cls ? ` class="${cls}"` : ''}${sorted ? ` aria-sort="${sorted}"` : ''}><button class="sort" data-first="${first}">${h}</button></th>`).join('')}</tr></thead>`;
+
+// A search box that filters the member rows (those with data-find) of the table right after it.
+const members_ = n => `${n} member${n === 1 ? '' : 's'}`;
+const finder = (n, hint = 'Search members') => n > 5 ? `<div class="tools"><input class="find" type="search" placeholder="${hint}" aria-label="Search members"><span class="muted found">${members_(n)}</span></div>` : '';
+
 // Ranked rows, each with a bar measured against first place. Equal values share a rank.
 // A board with its own extra columns shows its bars there instead.
-function board(list, value, limit = 100, extra, head = '') {
+function board(list, value, limit = 100, label = 'Total', extra, heads = []) {
   const rows = list.map(p => [p, value(p)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name));
   if (!rows.length) return '<p class="muted">Nothing here yet.</p>';
   let rank = 0;
-  return `<div class="scroll"><table>${head}<tbody>${rows.slice(0, limit).map(([p, v], i) => {
+  const head = sortHead([['#', 'rank', 'up'], ['Player', '', 'up'], ...heads, [label, 'n', 'down', 'descending']]);
+  return `${finder(Math.min(limit, rows.length))}<div class="scroll"><table>${head}<tbody>${rows.slice(0, limit).map(([p, v], i) => {
     if (!i || v !== rows[i - 1][1]) rank = i + 1;
-    return `<tr class="r${rank}"><td class="rank">${rank}</td><td>${who(p)}${extra ? '' : meter(v / rows[0][1])}</td>${extra ? extra(p) : ''}<td class="n">${num(v)}</td></tr>`;
+    return `<tr class="r${rank}" data-find="${esc(p.name.toLowerCase())}"><td class="rank">${rank}</td><td>${who(p)}${extra ? '' : meter(v / rows[0][1])}</td>${extra ? extra(p) : ''}<td class="n" data-v="${v}">${num(v)}</td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
 
@@ -70,8 +79,8 @@ function feedList(all, items = 12, news = 8) {
 }
 
 const siteLinks = () => EVENT_SITES.map(s => `<a class="site-link" href="${esc(s.url)}">${icon(s.icon)}<span>${esc(s.name)}<small>${esc(s.about)}</small></span></a>`).join('');
-const eventRows = (e, n) => `<div class="scroll"><table><tbody>${e.rows.slice(0, n).map(([name, v], i) =>
-  `<tr class="r${i + 1}"><td class="rank">${i + 1}</td><td>${whoName(name)}${meter(v / e.rows[0][1])}</td><td class="n">${short(v)}</td></tr>`).join('')}</tbody></table></div>`;
+const eventRows = (e, n) => `${finder(Math.min(n, e.rows.length))}<div class="scroll"><table>${sortHead([['#', 'rank', 'up'], ['Player', '', 'up'], ['Gained', 'n', 'down', 'descending']])}<tbody>${e.rows.slice(0, n).map(([name, v], i) =>
+  `<tr class="r${i + 1}" data-find="${esc(name.toLowerCase())}"><td class="rank">${i + 1}</td><td>${whoName(name)}${meter(v / e.rows[0][1])}</td><td class="n" data-v="${v}">${short(v)}</td></tr>`).join('')}</tbody></table></div>`;
 const eventPanel = (e, heading) => `<section class="panel"><h2>${icon(e.metric)}${heading}<a href="#events/${e.id}">Full results</a></h2>
   <p class="lead">${esc(eventName(e))}</p>${e.rows?.length ? eventRows(e, 3) : '<p class="muted">No results yet.</p>'}</section>`;
 
@@ -103,8 +112,8 @@ function home(kind = 'all') {
     <div class="stack">
       ${live.map(e => eventPanel(e, 'Live now')).join('')}
       ${discordPanel()}
-      <section class="panel"><h2>Shark Score<a href="#score">See all</a></h2>${board(D.players, total, 5)}</section>
-      <section class="panel"><h2>${icon('ehb')}Hours bossed this week</h2>${board(D.players, p => p.week, 5)}</section>
+      <section class="panel"><h2>Shark Score<a href="#score">See all</a></h2>${board(D.players, total, 5, 'Points')}</section>
+      <section class="panel"><h2>${icon('ehb')}Hours bossed this week</h2>${board(D.players, p => p.week, 5, 'EHB')}</section>
       ${!live.length && last ? eventPanel(last, 'Last competition') : ''}
       <section class="panel"><h2>Event sites</h2>${siteLinks()}</section>
     </div>
@@ -131,10 +140,10 @@ function boards(m = 'ehb', period = 'all', filter = 'everyone') {
   <div class="tools"><label for="metric">Show</label><select id="metric" data-rest="${period}/${filter}">${main.map(option).join('')}${Object.entries(KINDS).map(([k, [n]]) => `<optgroup label="${n}">${(k === 'bosses' ? byLabel(D[k]) : D[k]).map(option).join('')}</optgroup>`).join('')}</select></div>
   ${chips([['month', monthName(thisMonth())], ['year', D.year.label], ['all', 'All time']].map(([k, n]) => [`boards/${m}/${k}/${filter}`, n]), `boards/${m}/${period}/${filter}`)}
   ${chips(FILTERS.map(([k, n, t]) => [`boards/${m}/${period}/${k}`, n, t && t !== 'regular' ? 'type_' + t : '']), `boards/${m}/${period}/${filter}`)}
-  ${board(list, value)}
+  ${board(list, value, 100, KINDS[m] || D.bosses.includes(m) ? 'KC' : { ehb: 'EHB', ehp: 'EHP', collections_logged: 'Slots', overall: 'XP' }[m] || 'KC')}
   ${type === 'group' || type === 'regular' ? '<p class="note">Group ironmen are only recognised once they sync with the RuneProfile plugin. Until then they count as mains.</p>' : ''}</section>
-  ${best ? `<section class="panel"><h2>Best ever by a current member</h2><div class="scroll"><table><tbody>${['day', 'week', 'month'].filter(k => best[k]?.length).map(k =>
-    `<tr><td>Best ${k}</td><td>${whoName(best[k][0][0])}</td><td class="muted wide">${day(best[k][0][2])}</td><td class="n">${num(best[k][0][1])}</td></tr>`).join('')}</tbody></table></div></section>` : ''}</div>`;
+  ${best ? `<section class="panel"><h2>Best ever by a current member</h2><div class="scroll"><table>${sortHead([['Record', '', 'up', 'ascending'], ['Player', '', 'up'], ['Date', 'wide'], ['Amount', 'n']])}<tbody>${['day', 'week', 'month'].filter(k => best[k]?.length).map((k, i) =>
+    `<tr><td data-v="${i}">Best ${k}</td><td>${whoName(best[k][0][0])}</td><td class="muted wide" data-v="${best[k][0][2]}">${day(best[k][0][2])}</td><td class="n" data-v="${best[k][0][1]}">${num(best[k][0][1])}</td></tr>`).join('')}</tbody></table></div></section>` : ''}</div>`;
 }
 
 /* ------------------------------------------------------------ PvM */
@@ -147,17 +156,17 @@ function pvm(kind) {
   const list = kind === 'bosses' ? [...all].sort((a, b) => (year.kc[b] || 0) - (year.kc[a] || 0) || metricName(a).localeCompare(metricName(b))) : all;
   const months = Object.entries(D.months).filter(([k]) => k.startsWith(year.label)).sort();
   const known = months.filter(([, v]) => complete(v.kc, all)), top = Math.max(1, ...known.map(([, v]) => sum(v.kc, all)));
-  const table = `<section class="panel"><h2>${icon(img)}${name}</h2><div class="scroll"><table><thead><tr><th>${unit}</th><th class="n">${monthName(label, 'short')}</th><th class="n">${year.label}</th><th class="n wide">All time</th></tr></thead><tbody>
-    ${list.map(m => `<tr><td><a class="who" href="#boards/${m}/month">${metric(m)}</a></td><td class="n">${kcCell(month[m])}</td><td class="n">${kcCell(year.kc[m])}</td><td class="n wide">${kcCell(D.allTime[m])}</td></tr>`).join('')}
+  const table = `<section class="panel"><h2>${icon(img)}${name}</h2><div class="scroll"><table>${sortHead([[unit, '', 'up', kind === 'bosses' ? '' : 'ascending'], [monthName(label, 'short'), 'n'], [year.label, 'n', 'down', kind === 'bosses' ? 'descending' : ''], ['All time', 'n wide']])}<tbody>
+    ${list.map((m, i) => `<tr><td data-v="${kind === 'bosses' ? metricName(m).toLowerCase() : i}"><a class="who" href="#boards/${m}/month">${metric(m)}</a></td><td class="n">${kcCell(month[m])}</td><td class="n">${kcCell(year.kc[m])}</td><td class="n wide">${kcCell(D.allTime[m])}</td></tr>`).join('')}
     <tr class="sum"><td>Total KC</td><td class="n">${kcSum(month, all)}</td><td class="n">${kcSum(year.kc, all)}</td><td class="n wide">${kcSum(D.allTime, all)}</td></tr></tbody></table></div>${complete(D.allTime, all) && complete(month, all) ? '' : '<p class="note">A dash means the KC is still being collected. It fills in over the next few hourly updates.</p>'}</section>`;
   const chart = `<section class="panel"><h2>${kc} by month, ${year.label}</h2><div class="chart">${months.map(([k, v]) => {
     const n = sum(v.kc, all);
     if (!complete(v.kc, all)) return `<div title="${monthName(k)}: still being collected"><b>–</b><span>${monthName(k, 'short').slice(0, 3)}</span></div>`;
     return `<div${v.current ? ' class="now"' : ''} title="${monthName(k)}: ${num(n)}"><b><span class="wide">${n >= 1e4 ? short(n) : num(n)}</span><span class="narrow">${n >= 1e3 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0) + 'K' : n}</span></b><i style="height:${n / top * 75}%"></i><span>${monthName(k, 'short').slice(0, 3)}</span></div>`;
   }).join('')}</div>${known.length < months.length ? '<p class="note">A dash means that month is still being collected.</p>' : ''}</section>`;
-  const best = (period, when) => `<section class="panel"><h2>Most ${kc}, ${when}<a href="#boards/${kind}/${period}">See all</a></h2>${board(D.players, p => sum(p[period], all), 10)}</section>`;
+  const best = (period, when) => `<section class="panel"><h2>Most ${kc}, ${when}<a href="#boards/${kind}/${period}">See all</a></h2>${board(D.players, p => sum(p[period], all), 10, 'KC')}</section>`;
   const tops = [best('month', monthName(label)), best('year', year.label)], long = list.length > 20;
-  return `<div class="stack">${pageHead('PvM')}<div class="tiles">
+  return `<div class="stack">${pageHead('PvM')}<div class="tiles five">
     ${Object.entries(KINDS).map(([k, [, i, , n]]) => tile(i, kcSum(month, D[k]), `${n} in ${monthName(label)}`, 'raids/' + k, k === kind)).join('')}</div>
   ${long ? `<div class="half">${table}<div class="stack">${chart}${tops.join('')}</div></div>` : `<div class="half">${table}${chart}</div><div class="half">${tops.join('')}</div>`}
   <section class="panel"><h2>About these totals</h2><p class="note">KC means completions, so one Colosseum, Inferno or Fight Caves run counts once, not once per wave. The totals cover current members and only count what Wise Old Man saw. ${D.fresh} of ${D.players.length} members were updated there in the last 7 days, so the real totals are likely higher. The months can add up to less than the year, because kills made between two updates in different months only count towards the year.${kind === 'bosses' ? ' Regular bosses take turns being updated, so each one can be a few hours old.' : ''}</p></section></div>`;
@@ -181,8 +190,8 @@ function combat(filter) {
   return `<div class="stack">${pageHead('Combat Achievements', 'Choose a tier to see who holds it. An Easy task is worth 1 point and a Grandmaster task is worth 6.')}<div class="tiles six">
     ${[5, 4, 3, 2, 1, 0].map(t => tile(tierIcon(t), list.filter(p => p.rp.ca.tier === t).length, TIERS[t], t === tier ? 'ca' : 'ca/' + TIERS[t].toLowerCase(), t === tier)).join('')}</div>
   <section class="panel"><h2>${tier < 0 ? 'Leaderboard' : TIERS[tier] + ' tier<a href="#ca">Show everyone</a>'}</h2>
-  ${board(shown, p => p.rp.ca.points, 300, p => `<td><span class="metric">${caIcon(p.rp.ca.tier)}<span class="wide">${p.rp.ca.tier < 0 ? 'None' : TIERS[p.rp.ca.tier]}</span></span></td><td class="wide">${caBar(p.rp.ca)}</td>`,
-    '<thead><tr><th></th><th>Player</th><th>Tier</th><th class="wide">Next tier</th><th class="n">Points</th></tr></thead>')}
+  ${board(shown, p => p.rp.ca.points, 300, 'Points', p => `<td data-v="${p.rp.ca.tier}"><span class="metric">${caIcon(p.rp.ca.tier)}<span class="wide">${p.rp.ca.tier < 0 ? 'None' : TIERS[p.rp.ca.tier]}</span></span></td><td class="wide" data-v="${p.rp.ca.points}">${caBar(p.rp.ca)}</td>`,
+    [['Tier'], ['Next tier', 'wide']])}
   <p class="note">${list.length} of ${D.players.length} members have synced. To appear here, install the RuneProfile plugin from the RuneLite Plugin Hub and sync your account.</p></section></div>`;
 }
 
@@ -194,13 +203,13 @@ function score() {
     `${r.raids.perKc.default} per raid or Fight Cave, ${r.raids.perKc.sol_heredit} per Colosseum, ${r.raids.perKc.tzkal_zuk} per Inferno`,
     `${r.log.perSlot} per new log slot`, `${r.skilling.perEhp} per efficient hour played`,
     `${r.events.places.join(', ')} for the top three in a clan competition, ${r.events.tookPart} for anyone else who gained`];
-  const bar = p => `<td class="wide"><div class="bar parts" title="${PARTS.map((n, i) => `${n} ${num(p.score[i])}`).join(', ')}">${p.score.map((v, i) => `<i class="s${i}" style="width:${v}%"></i>`).join('')}</div></td>`;
+  const bar = p => `<td class="wide" data-v="${total(p)}"><div class="bar parts" title="${PARTS.map((n, i) => `${n} ${num(p.score[i])}`).join(', ')}">${p.score.map((v, i) => `<i class="s${i}" style="width:${v}%"></i>`).join('')}</div></td>`;
   return `<div class="stack">${pageHead('Shark Score', 'A monthly score out of 100 for what you did in game. Each part has a cap, and everyone starts from zero on the 1st.')}
+  <div class="half"><section class="panel"><h2>How it works</h2><table>${sortHead([['Part', '', 'up'], ['Max', 'n']])}<tbody>${PARTS.map((n, i) => `<tr><td data-v="${i}"><b class="yellow">${n}</b><br><span class="muted">${how[i]}</span></td><td class="n" data-v="${max[i]}">${max[i]} max</td></tr>`).join('')}</tbody></table></section>
+  <section class="panel"><h2>Past winners</h2>${past.length ? `${finder(past.length)}<div class="scroll"><table>${sortHead([['Month', '', 'down', 'descending'], ['Winner', '', 'up'], ['Score', 'n']])}<tbody>${past.map(([k, v]) => `<tr data-find="${esc(v.top[0][0].toLowerCase())}"><td data-v="${k}">${monthName(k)} ${k.slice(0, 4)}</td><td>${whoName(v.top[0][0])}</td><td class="n">${num(v.top[0][1])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No finished months yet.</p>'}</section></div>
   <section class="panel"><h2>${monthName(label)}</h2>
     <ul class="key wide">${PARTS.map((n, i) => `<li><i class="s${i}"></i>${n}</li>`).join('')}</ul>
-    ${board(D.players.filter(p => p.score), total, 100, bar)}</section>
-  <div class="half"><section class="panel"><h2>How it works</h2><table><tbody>${PARTS.map((n, i) => `<tr><td><b class="yellow">${n}</b><br><span class="muted">${how[i]}</span></td><td class="n">${max[i]} max</td></tr>`).join('')}</tbody></table></section>
-  <section class="panel"><h2>Past winners</h2>${past.length ? `<div class="scroll"><table><tbody>${past.map(([k, v]) => `<tr><td>${monthName(k)} ${k.slice(0, 4)}</td><td>${whoName(v.top[0][0])}</td><td class="n">${num(v.top[0][1])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No finished months yet.</p>'}</section></div></div>`;
+    ${board(D.players.filter(p => p.score), total, 100, 'Score', bar, [['Parts', 'wide']])}</section></div>`;
 }
 
 /* ------------------------------------------------------------ Members and profiles */
@@ -213,9 +222,20 @@ function members(tab) {
   const count = `${list.length} member${list.length === 1 ? '' : 's'}`;
   return `<div class="stack">${fish ? pageHead('New Fish', `Joined in the last ${NEW_DAYS} days, newest first. Say hello!`) : pageHead('Members')}<section class="panel">
   ${chips([['members', 'All members'], ['members/new', 'New Fish', 'new_fish']], fish ? 'members/new' : 'members')}
-  <div class="tools"><input id="search" type="search" placeholder="Search by name or rank" aria-label="Search members"><span class="muted" id="found">${count}</span></div>
-  <div class="scroll"><table><thead><tr><th>Player</th><th class="wide">Rank</th><th>CA</th><th class="n">EHB</th><th class="n wide">Raids</th><th class="n${fish ? '' : ' wide'}">Joined</th></tr></thead><tbody id="roster">${list.map(p =>
-    `<tr data-find="${esc((p.name + ' ' + title(p.role)).toLowerCase())}"><td>${who(p)}</td><td class="wide">${esc(title(p.role))}</td><td>${p.rp ? caIcon(p.rp.ca.tier) : ''}</td><td class="n">${num(p.now.ehb)}</td><td class="n wide">${num(sum(p.now, D.raids))}</td><td class="n muted${fish ? '' : ' wide'}">${day(p.joined)}</td></tr>`).join('') || '<tr><td colspan="6">No new members right now.</td></tr>'}</tbody></table></div></section></div>`;
+  <div class="tools"><input class="find" type="search" placeholder="Search by name or rank" aria-label="Search members"><span class="muted found">${count}</span></div>
+  <div class="scroll"><table>${sortHead([['Player', '', 'up'], ['Rank', 'wide', 'up', fish ? '' : 'ascending'], ['CA'], ['EHB', 'n'], ['Raids', 'n wide'], ['Joined', fish ? 'n' : 'n wide', 'down', fish ? 'descending' : '']])}<tbody id="roster">${list.map(p =>
+    `<tr data-find="${esc((p.name + ' ' + title(p.role)).toLowerCase())}"><td>${who(p)}</td><td class="wide" data-v="${rank(p)}">${esc(title(p.role))}</td><td data-v="${p.rp ? p.rp.ca.points : ''}">${p.rp ? caIcon(p.rp.ca.tier) : ''}</td><td class="n">${num(p.now.ehb)}</td><td class="n wide">${num(sum(p.now, D.raids))}</td><td class="n muted${fish ? '' : ' wide'}" data-v="${p.joined || ''}">${day(p.joined)}</td></tr>`).join('') || '<tr><td colspan="6">No new members right now.</td></tr>'}</tbody></table></div></section></div>`;
+}
+
+// Laid out like the in-game skills tab. A skill too low for the hiscores shows a dash.
+function skillsPanel(p) {
+  if (!p.skills?.some(Boolean)) return '';
+  const cells = D.skills.map((s, i) => {
+    const v = p.skills[i];
+    return `<div class="skill" title="${esc(metricName(s))}: ${v ? num(v[1]) + ' XP' : 'not on the hiscores'}">${icon(s)}<b>${v ? v[0] : '–'}</b><span>${v ? short(v[1]) : ''}</span></div>`;
+  }).join('');
+  return `<section class="panel"><h2>${icon('overall')}Skills</h2><div class="skills">${cells}</div>
+    <p class="skill-total">Total level <b>${p.totalLevel ? num(p.totalLevel) : '–'}</b><span>${short(p.exp)} XP</span></p></section>`;
 }
 
 function player(name = '') {
@@ -233,11 +253,11 @@ function player(name = '') {
     <span class="links"><a href="https://wiseoldman.net/players/${encodeURIComponent(p.name)}">Wise Old Man</a>${rp ? `<a href="https://www.runeprofile.com/${encodeURIComponent(p.name)}">RuneProfile</a>` : ''}</span>`;
   return `<div class="stack">${pageHead(p.name, about, icon('role_' + p.role, title(p.role)))}<div class="tiles">${tiles.join('')}</div>
     <p class="note">Wise Old Man last updated this player ${ago(p.updated)}.${rp ? ` RuneProfile synced ${ago(rp.updated)}.` : ' Sync with the RuneProfile plugin to add combat achievements, quests and diaries.'}</p>
-  <div class="half"><div class="stack"><section class="panel"><h2>Kill count</h2>${kinds.length ? `<div class="scroll"><table>${kinds.map(([n, rows]) => `<thead><tr><th>${n}</th><th class="n">${month.slice(0, 3)}</th><th class="n">${D.year.label}</th><th class="n">All time</th></tr></thead><tbody>${rows.map(m =>
+  <div class="half"><div class="stack">${skillsPanel(p)}<section class="panel"><h2>Kill count</h2>${kinds.length ? `<div class="scroll"><table>${kinds.map(([n, rows]) => `${sortHead([[n, '', 'up'], [month.slice(0, 3), 'n'], [D.year.label, 'n'], ['All time', 'n']])}<tbody>${rows.map(m =>
     `<tr><td>${metric(m)}</td><td class="n">${num(p.month[m])}</td><td class="n">${num(p.year[m])}</td><td class="n">${num(p.now[m])}</td></tr>`).join('')}</tbody>`).join('')}</table></div>` : '<p class="muted">No ranked KC yet.</p>'}</section>
-  <section class="panel"><h2>Competitions</h2>${placed.length ? `<div class="scroll"><table><tbody>${placed.map(([e, i, v]) => `<tr class="r${i}"><td class="rank">${i}</td><td><a class="who" href="#events/${e.id}">${icon(e.metric)}${esc(eventName(e))}</a></td><td class="n">${short(v)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No results yet.</p>'}</section></div>
-  <div class="stack"><section class="panel"><h2>Shark Score, ${month}</h2>${p.score ? `<p class="lead"><b class="yellow">${num(total(p))}</b> points, ranked ${place}</p><table><tbody>${PARTS.map((n, i) => `<tr><td>${n}</td><td class="n">${num(p.score[i])}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No points yet this month.</p>'}</section>
-  ${rp ? `<section class="panel"><h2>Combat achievements</h2><div class="lead">${caBar(rp.ca)}</div><table><tbody>${TIERS.map((t, i) => `<tr><td><span class="metric">${icon(tierIcon(i))}${t}</span></td><td class="n">${rp.ca.done[i]} / ${rp.ca.total[i]}</td></tr>`).join('')}</tbody></table></section>` : ''}
+  <section class="panel"><h2>Competitions</h2>${placed.length ? `<div class="scroll"><table>${sortHead([['#', 'rank', 'up'], ['Event', '', 'up'], ['Gained', 'n']])}<tbody>${placed.map(([e, i, v]) => `<tr class="r${i}"><td class="rank">${i}</td><td><a class="who" href="#events/${e.id}">${icon(e.metric)}${esc(eventName(e))}</a></td><td class="n" data-v="${v}">${short(v)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No results yet.</p>'}</section></div>
+  <div class="stack"><section class="panel"><h2>Shark Score, ${month}</h2>${p.score ? `<p class="lead"><b class="yellow">${num(total(p))}</b> points, ranked ${place}</p><table>${sortHead([['Part', '', 'up'], ['Points', 'n']])}<tbody>${PARTS.map((n, i) => `<tr><td data-v="${i}">${n}</td><td class="n">${num(p.score[i])}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No points yet this month.</p>'}</section>
+  ${rp ? `<section class="panel"><h2>Combat achievements</h2><div class="lead">${caBar(rp.ca)}</div><table>${sortHead([['Tier', '', 'up'], ['Tasks done', 'n']])}<tbody>${TIERS.map((t, i) => `<tr><td data-v="${i}"><span class="metric">${icon(tierIcon(i))}${t}</span></td><td class="n" data-v="${rp.ca.done[i]}">${rp.ca.done[i]} / ${rp.ca.total[i]}</td></tr>`).join('')}</tbody></table></section>` : ''}
   <section class="panel"><h2>Recent activity</h2>${feed.length ? feedList(feed, 99, 8) : '<p class="muted">Nothing recent.</p>'}</section></div></div></div>`;
 }
 
@@ -254,10 +274,10 @@ function events(id) {
   const result = v => isLive(v) ? '<span class="green">Live now</span>' : v.rows?.length ? whoName(v.rows[0][0]) : `<span class="muted">${v.final ? 'No entries' : 'Not started'}</span>`;
   return `<div class="stack">${pageHead('Events')}<div class="two"><div class="stack">${EVENT_KINDS.map(([kind, img]) => {
     const list = D.events.filter(v => eventKind(v) === kind);
-    return `<section class="panel"><h2>${icon(img)}${kind}</h2>${list.length ? `<div class="scroll"><table class="events"><thead><tr><th>Event</th><th>Winner</th><th class="n wide">Started</th></tr></thead><tbody>${list.map(v =>
-      `<tr><td><a class="who" href="#events/${v.id}">${icon(v.metric)}${esc(eventName(v))}</a></td><td>${result(v)}</td><td class="n wide muted">${day(v.start)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">None yet.</p>'}</section>`;
+    return `<section class="panel"><h2>${icon(img)}${kind}</h2>${list.length ? `<div class="scroll"><table class="events">${sortHead([['Event', '', 'up'], ['Winner', '', 'up'], ['Started', 'n wide', 'down', 'descending']])}<tbody>${list.map(v =>
+      `<tr><td><a class="who" href="#events/${v.id}">${icon(v.metric)}${esc(eventName(v))}</a></td><td>${result(v)}</td><td class="n wide muted" data-v="${v.start}">${day(v.start)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">None yet.</p>'}</section>`;
   }).join('')}</div>
-  <div class="stack"><section class="panel"><h2>Most wins</h2><table><tbody>${[...wins].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([n, w]) => `<tr><td>${whoName(n)}</td><td class="n">${w}</td></tr>`).join('')}</tbody></table></section>
+  <div class="stack"><section class="panel"><h2>Most wins</h2>${finder(Math.min(10, wins.size))}<table>${sortHead([['Player', '', 'up'], ['Wins', 'n', 'down', 'descending']])}<tbody>${[...wins].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([n, w]) => `<tr data-find="${esc(n.toLowerCase())}"><td>${whoName(n)}</td><td class="n">${w}</td></tr>`).join('')}</tbody></table></section>
   <section class="panel"><h2>Event sites</h2>${siteLinks()}</section></div></div></div>`;
 }
 
@@ -294,11 +314,33 @@ document.addEventListener('error', e => {
 }, true);
 document.addEventListener('change', e => { if (e.target.id === 'metric') location.hash = `boards/${e.target.value}/${e.target.dataset.rest}`; });
 document.addEventListener('input', e => {
-  if (e.target.id !== 'search') return;
-  const q = e.target.value.trim().toLowerCase();
+  if (!e.target.classList.contains('find')) return;
+  const q = e.target.value.trim().toLowerCase(), tools = e.target.parentElement;
   let n = 0;
-  for (const row of $('#roster').rows) { row.hidden = !row.dataset.find.includes(q); n += !row.hidden; }
-  $('#found').textContent = `${n} member${n === 1 ? '' : 's'}`;
+  for (const row of tools.nextElementSibling.querySelectorAll('tbody tr[data-find]')) { row.hidden = !row.dataset.find.includes(q); n += !row.hidden; }
+  tools.querySelector('.found').textContent = members_(n);
+});
+
+// Any table: a heading sorts the rows under it; clicking it again flips the order.
+// A cell sorts by its data-v if it has one, otherwise by its text. Blank and dashed cells go last.
+const sortKey = td => {
+  const v = (td?.dataset.v ?? td?.textContent ?? '').trim();
+  if (!v || v === '–') return null;
+  const n = v.replace(/,/g, '').match(/^(-?\d+(?:\.\d+)?)([KMB])?$/);
+  return n ? +n[1] * ({ K: 1e3, M: 1e6, B: 1e9 }[n[2]] || 1) : v.toLowerCase();
+};
+document.addEventListener('click', e => {
+  const btn = e.target.closest('button.sort');
+  if (!btn) return;
+  const th = btn.parentElement, head = th.parentElement, col = [...head.children].indexOf(th), body = th.closest('thead').nextElementSibling;
+  const up = th.hasAttribute('aria-sort') ? th.getAttribute('aria-sort') === 'descending' : btn.dataset.first === 'up';
+  for (const h of head.children) h.removeAttribute('aria-sort');
+  th.setAttribute('aria-sort', up ? 'ascending' : 'descending');
+  const rows = [...body.rows], fixed = rows.filter(r => r.classList.contains('sum') || r.cells.length !== head.children.length);
+  const keyed = rows.filter(r => !fixed.includes(r)).map(r => [sortKey(r.cells[col]), r]);
+  keyed.sort(([a], [b]) => a === null || b === null ? (a === null) - (b === null)
+    : (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true })) * (up ? 1 : -1));
+  body.append(...keyed.map(([, r]) => r), ...fixed);
 });
 
 // The last good stats are kept in this browser, so a failed load shows those instead of an empty page.
@@ -306,7 +348,7 @@ const SAVED = 'loansharks-stats';
 function show(next) {
   const before = D, changed = next.generated !== D?.generated;
   D = next;
-  try { if (changed && !document.activeElement?.matches('#search, #metric')) route(); }
+  try { if (changed && !document.activeElement?.matches('.find, #metric')) route(); }
   catch (e) { D = before; throw e; }
 }
 function showSaved() {

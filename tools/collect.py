@@ -9,6 +9,7 @@ Optional environment variables:
   WOM_GROUP_CODE  group verification code; asks WOM once a day to refresh members
   BACKFILL        requests per run spent filling in past months (default 120)
   BOSSES          regular bosses refreshed per run, three requests each (default 12); up to twice as many while some have no figures
+  SKILL_READS     skills refreshed per run, one request each (default 8); all 24 while any is missing
   RP_ACCOUNTS     known RuneProfile accounts refreshed per run, two requests each (default 40); new ones are always read
 """
 import calendar, json, os, re, sys, threading, time, traceback
@@ -22,11 +23,15 @@ CFG = json.loads((ROOT / "config.json").read_text(encoding="utf8"))
 NOW = datetime.now(timezone.utc)
 UA = "osrs-clan-site/1.0"
 KC = CFG["raids"] + CFG["waves"]   # what the Shark Score counts
-HOURLY = KC + CFG["skilling"]
+HOURLY = KC + CFG["skilling"] + CFG["clues"]
 EVERY = HOURLY + CFG["bosses"]
 CORE = ["ehb", "ehp", "collections_logged", "overall"]
 # RuneProfile activity shown on the pages
 SHOWN = "valuable_drop,new_item_obtained,combat_achievement_tier_reached,achievement_diary_tier_completed,maxed,level_up"
+# In the order of the in-game skills tab: three columns, read across
+SKILLS = ["attack", "hitpoints", "mining", "strength", "agility", "smithing", "defence", "herblore", "fishing",
+          "ranged", "thieving", "cooking", "prayer", "crafting", "firemaking", "magic", "fletching", "woodcutting",
+          "runecrafting", "slayer", "farming", "construction", "hunter", "sailing"]
 TIERS = ["Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"]
 
 
@@ -121,6 +126,14 @@ def boss_queue(w, limit):
     return (missing[: limit * 2] + rest)[: max(limit, min(len(missing), limit * 2))]
 
 
+def skill_queue(w, limit):
+    """Skills to read this run: all of them while any is missing, otherwise the longest unread."""
+    have, read = w.get("skills", {}), w.get("skillsRead", {})
+    if any(s not in have for s in SKILLS):
+        return SKILLS
+    return sorted(SKILLS, key=lambda s: read.get(s, ""))[:limit]
+
+
 def month_range(label):
     year, month = map(int, label.split("-"))
     start = datetime(year, month, 1, tzinfo=timezone.utc)
@@ -155,9 +168,17 @@ def collect_wom(state, failures):
 
     def hiscores(metric):
         rows = WOM.get(GROUP + "/hiscores", metric=metric, limit=500)
-        field = {"ehb": "value", "ehp": "value", "collections_logged": "score", "overall": "experience"}.get(metric, "kills")
+        field = {"ehb": "value", "ehp": "value", "collections_logged": "score", "overall": "experience"}.get(metric, "score" if metric.startswith("clue_") else "kills")
         values = {key(r["player"]["displayName"]): round(r["data"][field], 1) for r in rows if r["data"][field] > 0}
         w.setdefault("now", {})[metric] = values
+        if metric == "overall":
+            w["totalLevel"] = {key(r["player"]["displayName"]): r["data"]["level"] for r in rows if r["data"]["level"] > 0}
+
+    def skill(name):
+        rows = WOM.get(GROUP + "/hiscores", metric=name, limit=500)
+        w.setdefault("skills", {})[name] = {key(r["player"]["displayName"]): [r["data"]["level"], r["data"]["experience"]]
+                                            for r in rows if r["data"]["experience"] >= 0}
+        w.setdefault("skillsRead", {})[name] = iso(datetime.now(timezone.utc))
 
     def window(name, label, metric, start):
         box = w.setdefault(name, {})
@@ -167,15 +188,21 @@ def collect_wom(state, failures):
         box[metric] = gained(metric, start, NOW)
 
     def competitions():
+        """The group's competitions, plus any outside the group listed under extraCompetitions in config.json."""
         known = w.setdefault("comps", {})
-        for c in WOM.get(GROUP + "/competitions", limit=50):
+        listed = WOM.get(GROUP + "/competitions", limit=50)
+        ids = {str(c["id"]) for c in listed}
+        for extra in CFG.get("extraCompetitions", []):
+            if str(extra) not in ids and not known.get(str(extra), {}).get("final"):
+                listed.append(WOM.get(f"/competitions/{extra}"))
+        for c in listed:
             cid, ended = str(c["id"]), parse(c["endsAt"]) < NOW
             old = known.get(cid)
             if old and old.get("final"):
                 continue
             entry = {k: c[k] for k in ("id", "title", "metric")} | {"start": c["startsAt"], "end": c["endsAt"]}
             if parse(c["startsAt"]) < NOW:
-                full = WOM.get(f"/competitions/{cid}")
+                full = c if "participations" in c else WOM.get(f"/competitions/{cid}")
                 rows = sorted(((p["player"]["displayName"], p["progress"]["gained"]) for p in full["participations"]
                                if p["progress"]["gained"] > 0), key=lambda r: -r[1])
                 entry |= {"rows": rows, "entered": len(full["participations"]),
@@ -201,7 +228,7 @@ def collect_wom(state, failures):
         labels = [f"{NOW.year}-{m:02d}" for m in range(NOW.month - 1, 0, -1)]
         if NOW.month == 1:
             labels = [f"{NOW.year - 1}-12"]
-        for metrics in (KC + CORE, CFG["skilling"], CFG["bosses"]):
+        for metrics in (KC + CORE, CFG["skilling"] + CFG["clues"], CFG["bosses"]):
             for label in labels:
                 for metric in metrics:
                     if metric in months.get(label, {}):
@@ -224,6 +251,8 @@ def collect_wom(state, failures):
         step(f"year {metric}", lambda: window("year", str(NOW.year), metric, datetime(NOW.year, 1, 1, tzinfo=timezone.utc)), failures)
         if len(failures) == before:
             w.setdefault("read", {})[metric] = iso(datetime.now(timezone.utc))
+    for name in skill_queue(w, int(os.environ.get("SKILL_READS", 8))):
+        step(f"skill {name}", lambda: skill(name), failures)
     step("week ehb", lambda: window("week", "week", "ehb", NOW - timedelta(days=7)), failures)
     step("competitions", competitions, failures)
     step("records", records, failures)
@@ -453,6 +482,9 @@ def build(state, failures):
         n = key(m["name"])
         p = dict(m, now=pick(w.get("now", {}), n), month=pick(month, n), year=pick(year, n),
                  week=w.get("week", {}).get("ehb", {}).get(n, 0), score=current.get(n))
+        skills = w.get("skills", {})
+        p["skills"] = [skills.get(s, {}).get(n) for s in SKILLS]
+        p["totalLevel"] = w.get("totalLevel", {}).get(n)
         p["type"] = account_type(m["type"], rp.get("types", {}).get(n))
         p["feed"] = player_feed(by_player.get(n, []), label)
         a = rp["accounts"].get(n)
@@ -472,7 +504,7 @@ def build(state, failures):
     fresh = sum(1 for m in w["members"] if m["updated"] and NOW - parse(m["updated"]) < timedelta(days=7))
     site = {
         "generated": iso(NOW), "discord": state.get("discord"), "late": failures, "clan": CFG["clan"], "group": CFG["womGroup"], "fresh": fresh,
-        "raids": CFG["raids"], "waves": CFG["waves"], "bosses": CFG["bosses"], "skilling": CFG["skilling"], "scoreRules": CFG["score"], "roles": w.get("roles", []),
+        "raids": CFG["raids"], "waves": CFG["waves"], "bosses": CFG["bosses"], "skilling": CFG["skilling"], "clues": CFG["clues"], "skills": SKILLS, "scoreRules": CFG["score"], "roles": w.get("roles", []),
         "players": players, "months": months, "year": {"label": str(NOW.year), "kc": total(year)},
         "allTime": total(w.get("now", {})), "feed": feed, "records": w.get("records", {}),
         "events": sorted(comps.values(), key=lambda c: c["start"], reverse=True),

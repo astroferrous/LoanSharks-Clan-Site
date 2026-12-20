@@ -39,6 +39,18 @@ footer { padding: 18px 20px; text-align: center; color: var(--dim); font-size: 1
 .join { margin-left: auto; background: var(--orange); color: #1b1102; font-weight: 700; padding: 7px 14px; white-space: nowrap; text-decoration: none; }
 .join:hover { background: var(--yellow); color: #1b1102; }
 
+/* ------------------------------------------------------------ Skills, like the in-game tab */
+.skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.skill { display: grid; grid-template-columns: 30px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 8px; padding: 6px 10px;
+  background: #2b2620; border: 1px solid #4a4034; box-shadow: inset 1px 1px #000; }
+.skill img { grid-row: 1 / 3; width: 26px; height: 26px; object-fit: contain; }
+.skill b { font-size: 24px; line-height: 1; color: var(--yellow); text-shadow: 2px 2px #000; }
+.skill span { font-size: 15px; line-height: 1.1; color: var(--dim); }
+.skill-total { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 8px 10px;
+  background: #2b2620; border: 1px solid #4a4034; color: #fff; }
+.skill-total b { font-size: 24px; color: var(--yellow); text-shadow: 2px 2px #000; margin-left: 8px; margin-right: auto; }
+.skill-total span { color: var(--dim); }
+
 /* ------------------------------------------------------------ Page headings */
 .status { text-align: right; color: var(--dim); font-size: 17px; min-height: 24px; padding-top: 12px; text-shadow: 1px 1px #000; }
 .status.old { color: #ffa08f; }
@@ -69,6 +81,7 @@ footer { padding: 18px 20px; text-align: center; color: var(--dim); font-size: 1
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .tiles.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tile { padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 34px; column-gap: 8px; align-items: center; color: inherit; text-decoration: none; }
 .tile img { grid-column: 2; grid-row: 1; width: 34px; height: 34px; object-fit: contain; }
 .tile b { grid-column: 1; grid-row: 1; font-size: 34px; line-height: 1; color: var(--yellow); text-shadow: 2px 2px #000; }
@@ -88,9 +101,14 @@ th { text-align: left; color: var(--orange); font-weight: 700; padding: 4px 6px 
 td { padding: 8px 6px; }
 tr + tr td, thead + tbody tr:first-child td { border-top: 1px solid var(--line); }
 td.n, th.n { text-align: right; white-space: nowrap; }
+button.sort { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; }
+button.sort:hover, button.sort:focus-visible { color: var(--yellow); }
+th[aria-sort] button.sort { color: var(--yellow); }
+th[aria-sort="ascending"] button.sort::after { content: " \25B2"; font-size: .7em; }
+th[aria-sort="descending"] button.sort::after { content: " \25BC"; font-size: .7em; }
 td.n { color: var(--yellow); }
 td.n.muted { color: var(--dim); }
-td.rank { width: 42px; color: var(--dim); }
+td.rank, th.rank { width: 42px; color: var(--dim); }
 tr.r1 .rank { color: #ffd75e; }
 tr.r2 .rank { color: #dfe5ea; }
 tr.r3 .rank { color: #e8a468; }
@@ -176,8 +194,14 @@ input::placeholder { color: var(--dim); opacity: 1; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tiles.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tiles.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
+  .skill { grid-template-columns: 22px 1fr; column-gap: 6px; padding: 5px 6px; }
+  .skill img { width: 20px; height: 20px; }
+  .skill b { font-size: 20px; }
+  .skill span { font-size: 13px; }
+  .tiles.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wide { display: none; }
   .narrow { display: inline; }
   .events th:nth-child(2) { width: 46%; }
@@ -199,7 +223,7 @@ input::placeholder { color: var(--dim); opacity: 1; }
   .six .tile span { font-size: 16px; }
   .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   td, th { padding-left: 3px; padding-right: 3px; }
-  td.rank { width: 32px; }
+  td.rank, th.rank { width: 32px; }
   .chart { gap: 3px; }
   .links { margin-left: 0; display: flex; margin-top: 4px; }
 }

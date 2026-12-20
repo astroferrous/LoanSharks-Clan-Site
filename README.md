@@ -6,7 +6,7 @@ The home page for the LoanSharks Old School RuneScape clan. It joins the clan's 
 |---|---|
 | **Home** | This month's totals, the latest drops, log slots and milestones, Discord and the last competition |
 | **Leaderboards** | EHB, EHP, collection log and KC by month, year or all time, filtered by account type, with best days, weeks and months |
-| **PvM** | Clan KC by month and year for Raids, Waves (Colosseum, Inferno, Fight Caves), Bosses and Skilling Bosses |
+| **PvM** | Clan KC by month and year for Raids, Waves (Colosseum, Inferno, Fight Caves), Bosses, Skilling Bosses and Clue Scrolls |
 | **Combat Achievements** | How many members hold each tier, and everyone ranked by points |
 | **Shark Score** | A monthly score out of 100, its rules and past winners |
 | **Members** | Everyone in the Wise Old Man group, each with their own profile, and a New Fish tab for anyone who joined in the last 30 days |
@@ -39,7 +39,7 @@ The workflow keeps the data on a `data` branch with a single commit that it repl
 
 ## Change things
 
-- `config.json`: Shark Score points and caps, which bosses belong to Raids, Waves, Bosses and Skilling Bosses, the group and the Discord invite.
+- `config.json`: Shark Score points and caps, which bosses belong to Raids, Waves, Bosses, Skilling Bosses and Clue Scrolls, the group, competitions from outside the group to include (`extraCompetitions`, by Wise Old Man ID) and the Discord invite.
 - `js/config.js`: event site links.
 
 Combat achievements, quests and diaries only exist for members who sync with the RuneProfile plugin. Others are left off those boards instead of shown as zero.

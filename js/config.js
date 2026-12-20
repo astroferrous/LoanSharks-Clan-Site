@@ -54,5 +54,5 @@ const METRIC_NAMES = {
   the_whisperer: 'The Whisperer',
   thermonuclear_smoke_devil: 'Thermonuclear Smoke Devil',
   vetion: "Vet'ion",
-  ehb: 'Efficient hours bossed', ehp: 'Efficient hours played', overall: 'Overall XP', collections_logged: 'Collection log',
+  ehb: 'Efficient hours bossed', ehp: 'Efficient hours played', overall: 'Overall XP', clue_scrolls_beginner: 'Beginner clues', clue_scrolls_easy: 'Easy clues', clue_scrolls_medium: 'Medium clues', clue_scrolls_hard: 'Hard clues', clue_scrolls_elite: 'Elite clues', clue_scrolls_master: 'Master clues', collections_logged: 'Collection log',
 };

@@ -54,5 +54,5 @@ const METRIC_NAMES = {
   the_whisperer: 'The Whisperer',
   thermonuclear_smoke_devil: 'Thermonuclear Smoke Devil',
   vetion: "Vet'ion",
-  ehb: 'Efficient hours bossed', ehp: 'Efficient hours played', collections_logged: 'Collection log',
+  ehb: 'Efficient hours bossed', ehp: 'Efficient hours played', overall: 'Overall XP', collections_logged: 'Collection log',
 };

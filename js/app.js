@@ -87,10 +87,14 @@ function home(kind = 'all') {
   const kinds = [['home', 'All'], ['home/drop', 'Drops', 'coins'], ['home/log', 'Log slots', 'log'], ['home/milestone', 'Milestones', 'overall'], ['home/ca', 'Combat achievements', 'ca'], ['home/join', 'New members', 'new_fish']];
   const picks = D.feed.filter(a => kind === 'all' || a.k === kind || (kind === 'log' && a.slot));
   return `<div class="stack">
-  <div class="hero"><div class="big">${num(sum(month, D.raids))}</div><h1>raids completed in ${monthName(label)}</h1><p>It's funny if you know the lore.</p></div>
+  <div class="hero"><h1>${monthName(label)} so far</h1><div class="hero-stats">
+    <a href="#raids/raids"><b>${kcSum(month, D.raids)}</b><span>${icon('chambers_of_xeric')}raids KC</span></a>
+    <a href="#boards/ehb/month"><b>${num(clanSum('month', 'ehb'))}</b><span>${icon('ehb')}EHB gained</span></a>
+    <a href="#boards/overall/month"><b>${D.players.some(p => 'overall' in p.month) ? short(clanSum('month', 'overall')) : '–'}</b><span>${icon('overall')}XP gained</span></a>
+  </div></div>
   <div class="tiles three">
     ${['waves', 'bosses', 'skilling'].map(k => tile(KINDS[k][1], kcSum(month, D[k]), KINDS[k][3], 'raids/' + k)).join('')}
-    ${tile('ehb', num(clanSum('month', 'ehb')), 'hours bossed', 'boards/ehb/month')}
+    ${tile('ehp', num(clanSum('month', 'ehp')), 'hours skilled', 'boards/ehp/month')}
     ${tile('log', num(clanSum('month', 'collections_logged')), 'new log slots', 'boards/collections_logged/month')}
     ${tile('role_owner', D.players.length, 'clan members', 'members')}
   </div>
@@ -111,7 +115,7 @@ function home(kind = 'all') {
 // Filter name in the address, its label and the account type it shows.
 const FILTERS = [['everyone', 'All'], ['mains', 'Mains', 'regular'], ['irons', 'Irons', 'ironman'], ['hardcores', 'Hardcores', 'hardcore'], ['ultimates', 'Ultimates', 'ultimate'], ['groups', 'Groups', 'group']];
 function boards(m = 'ehb', period = 'all', filter = 'everyone') {
-  const main = ['ehb', ...Object.keys(KINDS), 'collections_logged', 'ehp'], metrics = [...main, ...Object.keys(KINDS).flatMap(k => D[k])];
+  const main = ['ehb', ...Object.keys(KINDS), 'collections_logged', 'ehp', 'overall'], metrics = [...main, ...Object.keys(KINDS).flatMap(k => D[k])];
   if (!metrics.includes(m)) m = 'ehb';
   const field = { all: 'now', year: 'year', month: 'month' };
   if (!Object.hasOwn(field, period)) period = 'all';

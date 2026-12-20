@@ -24,7 +24,7 @@ UA = "osrs-clan-site/1.0"
 KC = CFG["raids"] + CFG["waves"]   # what the Shark Score counts
 HOURLY = KC + CFG["skilling"]
 EVERY = HOURLY + CFG["bosses"]
-CORE = ["ehb", "ehp", "collections_logged"]
+CORE = ["ehb", "ehp", "collections_logged", "overall"]
 # RuneProfile activity shown on the pages
 SHOWN = "valuable_drop,new_item_obtained,combat_achievement_tier_reached,achievement_diary_tier_completed,maxed,level_up"
 TIERS = ["Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"]
@@ -155,7 +155,7 @@ def collect_wom(state, failures):
 
     def hiscores(metric):
         rows = WOM.get(GROUP + "/hiscores", metric=metric, limit=500)
-        field = {"ehb": "value", "ehp": "value", "collections_logged": "score"}.get(metric, "kills")
+        field = {"ehb": "value", "ehp": "value", "collections_logged": "score", "overall": "experience"}.get(metric, "kills")
         values = {key(r["player"]["displayName"]): round(r["data"][field], 1) for r in rows if r["data"][field] > 0}
         w.setdefault("now", {})[metric] = values
 

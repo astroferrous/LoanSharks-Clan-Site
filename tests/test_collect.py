@@ -15,6 +15,12 @@ class Collect(unittest.TestCase):
         self.assertEqual((master["points"], master["tier"]), (1988, 4))
         self.assertEqual(none["tier"], -1)
 
+    def test_runeprofile_finds_group_ironmen(self):
+        for wom, rp, want in [("regular", "group_ironman", "group"), ("regular", "unranked_group_ironman", "group"), ("regular", "hardcore_group_ironman", "group"),
+                              ("regular", "normal", "regular"), ("regular", None, "regular"), ("regular", "ironman", "ironman"),
+                              ("ironman", "hardcore_ironman", "ironman"), ("hardcore", None, "hardcore"), ("regular", "hardcore_main", "regular")]:
+            self.assertEqual(c.account_type(wom, rp), want, (wom, rp))
+
     def test_dates_from_both_apis(self):
         self.assertEqual(c.iso(c.parse("2026-12-20 16:48:06.70695")), "2026-12-20T16:48:06Z")
         self.assertEqual(c.iso(c.parse("2026-12-20T16:48:06.123Z")), "2026-12-20T16:48:06Z")

@@ -215,14 +215,15 @@ def collect_rp(state, failures):
     r = state.setdefault("rp", {"accounts": {}, "feed": []})
 
     def roster():
-        names, cursor = [], None
+        names, types, cursor = [], {}, None
         while True:
             page = RP.get(f"/clans/{CFG['clan']}", limit=100, **({"cursor": cursor} if cursor else {}))
             names += [m["username"] for m in page["members"]]
+            types |= {key(m["username"]): m["accountType"]["key"] for m in page["members"]}
             cursor = page.get("nextCursor")
             if not page.get("hasMore") or not cursor:
                 break
-        r["roster"] = names
+        r["roster"], r["types"] = names, types
 
     def feed():
         rows, cursor = [], None
@@ -296,6 +297,15 @@ def combat_achievements(account):
         if points >= threshold:
             tier = i
     return {"done": account["ca"], "total": account["caTotal"], "points": points, "tier": tier}
+
+
+def account_type(wom, runeprofile):
+    """Wise Old Man can't tell group ironmen from regular accounts, so RuneProfile settles those."""
+    if wom != "regular" or not runeprofile:
+        return wom
+    if "group" in runeprofile:
+        return "group"
+    return {"ironman": "ironman", "hardcore_ironman": "hardcore", "ultimate_ironman": "ultimate"}.get(runeprofile, wom)
 
 
 def event_points(comps, label):
@@ -395,6 +405,7 @@ def build(state, failures):
         n = key(m["name"])
         p = dict(m, now=pick(w.get("now", {}), n), month=pick(month, n), year=pick(year, n),
                  week=w.get("week", {}).get("ehb", {}).get(n, 0), score=current.get(n))
+        p["type"] = account_type(m["type"], rp.get("types", {}).get(n))
         a = rp["accounts"].get(n)
         if a and (sum(a["ca"]) or a["log"][0]):  # linked but never synced reads as all zeroes
             p["rp"] = {"ca": combat_achievements(a), "log": a["log"], "quests": a["quests"], "diaries": a["diaries"], "updated": iso(parse(a["updated"]))}

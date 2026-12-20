@@ -17,6 +17,7 @@ const thisMonth = () => Object.keys(D.months).sort().at(-1);
 const eventName = e => e.title.replace(/^loansharks[\s-]*/i, '') || e.title;   // the clan's own name is left off
 const isLive = e => Date.now() >= new Date(e.start) && Date.now() < new Date(e.end);
 const TIERS = ['Easy', 'Medium', 'Hard', 'Elite', 'Master', 'Grandmaster'];
+const TYPES = { regular: 'main', ironman: 'ironman', hardcore: 'hardcore ironman', ultimate: 'ultimate ironman', group: 'group ironman' };
 const PARTS = ['PvM', 'Raids and waves', 'Collection log', 'Skilling', 'Events'];
 const tierIcon = t => t < 0 ? 'ca' : 'ca_' + TIERS[t].toLowerCase();
 const caIcon = t => icon(tierIcon(t), t < 0 ? 'No tier yet' : TIERS[t]);
@@ -28,7 +29,7 @@ function ago(t) {
 
 const byName = name => D.players.find(p => p.name.toLowerCase() === name.toLowerCase());
 const link = (name, inner) => `<a class="who" href="#player/${encodeURIComponent(name)}">${inner || esc(name)}</a>`;
-const who = p => link(p.name, icon('role_' + p.role, title(p.role)) + (p.type !== 'regular' ? icon('type_' + p.type, title(p.type)) : '') + esc(p.name));
+const who = p => link(p.name, icon('role_' + p.role, title(p.role)) + (p.type !== 'regular' ? icon('type_' + p.type, title(TYPES[p.type] || p.type)) : '') + esc(p.name));
 const whoName = name => { const p = byName(name); return p ? who(p) : `<span>${esc(name)}</span>`; };
 const chips = (items, current) => `<div class="chips">${items.map(([href, label, img]) =>
   `<a class="chip" href="#${href}"${href === current ? ' aria-current="true"' : ''}>${img ? icon(img) : ''}${esc(label)}</a>`).join('')}</div>`;
@@ -105,7 +106,9 @@ function home(kind = 'all') {
 }
 
 /* ------------------------------------------------------------ Leaderboards */
-function boards(m = 'ehb', period = 'all') {
+// Filter name in the address, its label and the account type it shows.
+const FILTERS = [['everyone', 'All'], ['mains', 'Mains', 'regular'], ['irons', 'Irons', 'ironman'], ['hardcores', 'Hardcores', 'hardcore'], ['ultimates', 'Ultimates', 'ultimate'], ['groups', 'Groups', 'group']];
+function boards(m = 'ehb', period = 'all', filter = 'everyone') {
   const metrics = ['ehb', 'raids', 'waves', 'collections_logged', 'ehp', ...D.raids, ...D.waves];
   if (!metrics.includes(m)) m = 'ehb';
   const field = { all: 'now', year: 'year', month: 'month' };
@@ -113,11 +116,16 @@ function boards(m = 'ehb', period = 'all') {
   const groups = { raids: ['All raids', 'chambers_of_xeric'], waves: ['All waves', 'sol_heredit'] };
   const name = k => groups[k]?.[0] || metricName(k);
   const value = p => sum(p[field[period]], groups[m] ? D[m] : [m]);
-  const best = D.records[m];
+  const type = FILTERS.find(f => f[0] === filter)?.[2];
+  if (!type) filter = 'everyone';
+  const list = type ? D.players.filter(p => p.type === type) : D.players;
+  const best = !type && D.records[m];   // records are only kept for the whole clan
   return `<div class="stack">${pageHead('Leaderboards')}<section class="panel"><h2>${icon(groups[m]?.[1] || m)}${esc(name(m))}</h2>
-  <div class="tools"><label for="metric">Show</label><select id="metric" data-period="${period}">${metrics.map(k => `<option value="${k}"${k === m ? ' selected' : ''}>${esc(name(k))}</option>`).join('')}</select></div>
-  ${chips([['month', monthName(thisMonth())], ['year', D.year.label], ['all', 'All time']].map(([k, n]) => [`boards/${m}/${k}`, n]), `boards/${m}/${period}`)}
-  ${board(D.players, value)}</section>
+  <div class="tools"><label for="metric">Show</label><select id="metric" data-rest="${period}/${filter}">${metrics.map(k => `<option value="${k}"${k === m ? ' selected' : ''}>${esc(name(k))}</option>`).join('')}</select></div>
+  ${chips([['month', monthName(thisMonth())], ['year', D.year.label], ['all', 'All time']].map(([k, n]) => [`boards/${m}/${k}/${filter}`, n]), `boards/${m}/${period}/${filter}`)}
+  ${chips(FILTERS.map(([k, n, t]) => [`boards/${m}/${period}/${k}`, n, t && t !== 'regular' ? 'type_' + t : '']), `boards/${m}/${period}/${filter}`)}
+  ${board(list, value)}
+  ${type === 'group' || type === 'regular' ? '<p class="note">Group ironmen are only recognised once they sync with the RuneProfile plugin. Until then they count as mains.</p>' : ''}</section>
   ${best ? `<section class="panel"><h2>Best ever by a current member</h2><div class="scroll"><table><tbody>${['day', 'week', 'month'].filter(k => best[k]?.length).map(k =>
     `<tr><td>Best ${k}</td><td>${whoName(best[k][0][0])}</td><td class="muted wide">${day(best[k][0][2])}</td><td class="n">${num(best[k][0][1])}</td></tr>`).join('')}</tbody></table></div></section>` : ''}</div>`;
 }
@@ -212,7 +220,7 @@ function player(name = '') {
     ...rp ? [tile(tierIcon(rp.ca.tier), num(rp.ca.points), 'CA points'), tile('log', num(rp.log[0]), `of ${num(rp.log[1])} log slots`),
       tile('diary', num(rp.diaries[0]), `of ${num(rp.diaries[1])} diary tasks`), tile('quests', num(rp.quests[0]), `of ${num(rp.quests[1])} quest points`)]
       : p.now.collections_logged ? [tile('log', num(p.now.collections_logged), 'log slots')] : []];
-  const about = `${esc(title(p.role))}${p.type !== 'regular' ? ', ' + esc(p.type) : ''}. Joined ${day(p.joined)}.
+  const about = `${esc(title(p.role))}${p.type !== 'regular' ? ', ' + esc(TYPES[p.type] || p.type) : ''}. Joined ${day(p.joined)}.
     <span class="links"><a href="https://wiseoldman.net/players/${encodeURIComponent(p.name)}">Wise Old Man</a>${rp ? `<a href="https://www.runeprofile.com/${encodeURIComponent(p.name)}">RuneProfile</a>` : ''}</span>`;
   return `<div class="stack">${pageHead(p.name, about, icon('role_' + p.role, title(p.role)))}<div class="tiles">${tiles.join('')}</div>
     <p class="note">Wise Old Man last updated this player ${ago(p.updated)}.${rp ? ` RuneProfile synced ${ago(rp.updated)}.` : ' Sync with the RuneProfile plugin to add combat achievements, quests and diaries.'}</p>
@@ -275,7 +283,7 @@ document.addEventListener('error', e => {
   delete img.dataset.fallback;
   if (next) img.src = `assets/icons/${next}.png`; else img.style.visibility = 'hidden';
 }, true);
-document.addEventListener('change', e => { if (e.target.id === 'metric') location.hash = `boards/${e.target.value}/${e.target.dataset.period}`; });
+document.addEventListener('change', e => { if (e.target.id === 'metric') location.hash = `boards/${e.target.value}/${e.target.dataset.rest}`; });
 document.addEventListener('input', e => {
   if (e.target.id !== 'search') return;
   const q = e.target.value.trim().toLowerCase();

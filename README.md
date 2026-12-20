@@ -5,7 +5,7 @@ The home page for the LoanSharks Old School RuneScape clan. It joins the clan's 
 | Page | What it shows |
 |---|---|
 | **Home** | This month's totals, the latest drops, log slots and milestones, Discord and the last competition |
-| **Leaderboards** | EHB, EHP, collection log, raids and waves by month, year or all time, with best days, weeks and months |
+| **Leaderboards** | EHB, EHP, collection log, raids and waves by month, year or all time, filtered by account type, with best days, weeks and months |
 | **Raids & Waves** | Clan totals by month and year for the four raids, the Colosseum, the Inferno and the Fight Caves |
 | **Combat Achievements** | How many members hold each tier, and everyone ranked by points |
 | **Shark Score** | A monthly score out of 100, its rules and past winners |

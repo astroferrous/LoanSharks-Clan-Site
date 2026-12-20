@@ -1,0 +1,14 @@
+{
+  "clan": "LoanSharks",
+  "womGroup": 14606,
+  "discord": {"server": "1433689023452418124", "invite": "LoanSharks"},
+  "raids": ["chambers_of_xeric", "chambers_of_xeric_challenge_mode", "theatre_of_blood", "theatre_of_blood_hard_mode", "tombs_of_amascut", "tombs_of_amascut_expert", "the_fractured_archive"],
+  "waves": ["sol_heredit", "tzkal_zuk", "tztok_jad"],
+  "score": {
+    "pvm": {"max": 40, "perEhb": 0.5},
+    "raids": {"max": 25, "perKc": {"default": 0.1, "sol_heredit": 0.25, "tzkal_zuk": 0.5}},
+    "log": {"max": 15, "perSlot": 0.5},
+    "skilling": {"max": 10, "perEhp": 0.2},
+    "events": {"max": 10, "places": [10, 7, 5], "tookPart": 2}
+  }
+}

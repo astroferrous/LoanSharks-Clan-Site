@@ -1,0 +1,132 @@
+/* RuneLite client fonts. */
+@font-face { font-family: "RuneScape"; font-weight: 400; src: url("../assets/fonts/runescape.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "RuneScape"; font-weight: 700; src: url("../assets/fonts/runescape-bold.ttf") format("truetype"); font-display: swap; }
+
+/* Beveled stone interface frames and in-game text colours, over the sea drawn by background.js. */
+:root {
+  --stone: #3e3529; --stone-dark: #2b241c; --stone-light: #5a4e3d; --hi: #7a6c53; --lo: #241e16;
+  --yellow: #ffff00; --orange: #ff981f; --muted: #c8bca4; --green: #0dc10d; --cyan: #7fe9ff;
+}
+* { box-sizing: border-box; }
+html { background: #06202f; }
+body { margin: 0; min-height: 100vh; color: #fff; font: 400 19px/1.25 RuneScape, Verdana, sans-serif; text-shadow: 1px 1px 0 #000; display: flex; flex-direction: column; }
+#background { position: fixed; left: 0; top: 0; z-index: -1; image-rendering: pixelated; pointer-events: none; }
+main img { image-rendering: pixelated; }
+a { color: var(--orange); }
+a:hover { color: var(--yellow); }
+:focus-visible { outline: 2px solid var(--yellow) !important; outline-offset: 2px; }
+#view:focus { outline: none !important; }
+h1, h2, h3 { font-weight: 700; margin: 0; line-height: 1.05; color: var(--orange); }
+main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 14px 30px; flex: 1; }
+footer { padding: 16px; text-align: center; color: var(--muted); font-size: 16px; background: #0006; }
+.muted { color: var(--muted); }
+.yellow { color: var(--yellow); }
+.green { color: var(--green); }
+
+.masthead { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 20px 12px 6px; }
+.masthead img { width: 96px; height: 96px; border: 3px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); outline: 2px solid #0b0907; }
+.masthead h1 { font-size: clamp(40px, 7vw, 64px); text-shadow: 3px 3px 0 #000; }
+.tagline { margin: 2px 0 0; color: var(--yellow); font-size: 21px; }
+
+.panel, .tabs a, .chip { border: 3px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); outline: 2px solid #0b0907; }
+.panel { background: linear-gradient(#0000, #0002), var(--stone); box-shadow: inset 0 0 0 2px #17130e, inset 0 0 0 3px #5b4f3d, 0 8px 20px #0009; padding: 16px; min-width: 0; }
+.panel > h2 { font-size: 25px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.panel > h2 a { margin-left: auto; font: 400 17px RuneScape; white-space: nowrap; }
+.tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin: 12px 0 14px; padding: 0 10px; }
+.tabs a, .chip { font-weight: 700; padding: 6px 13px; text-decoration: none; color: var(--yellow); background: linear-gradient(var(--stone-light), #463c2f); white-space: nowrap; }
+.tabs a:hover, .chip:hover { color: var(--orange); }
+.tabs a[aria-current], .chip[aria-current] { color: var(--orange); background: #2e2720; border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; font-size: 17px; padding: 4px 10px; }
+.chip img { height: 20px; }
+.status { text-align: center; color: var(--muted); font-size: 17px; min-height: 22px; margin-bottom: 12px; }
+.status.old { color: #ff8a7a; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.two { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.half { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.note { color: var(--muted); font-size: 17px; margin: 12px 0 0; }
+.lead { margin: 0 0 12px; }
+
+/* Number tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { background: var(--stone-dark); border: 1px solid #0b0907; box-shadow: inset 0 0 0 1px #5b4f3d; padding: 10px 12px; display: grid; grid-template-columns: 34px 1fr; column-gap: 10px; align-items: center; color: inherit; text-decoration: none; }
+.tile img { grid-row: span 2; max-width: 34px; max-height: 34px; justify-self: center; }
+.tile b { font-size: 27px; line-height: 1; color: var(--yellow); }
+.tile span { color: var(--muted); font-size: 16px; line-height: 1.05; }
+.tiles.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+a.tile:hover { background: #352c22; }
+
+/* Tables */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; color: var(--orange); font-weight: 700; padding: 4px 8px; white-space: nowrap; }
+td { padding: 6px 8px; border-top: 1px solid #241e16; box-shadow: inset 0 1px 0 #4d4234; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+td.n { color: var(--yellow); }
+td.rank { width: 46px; color: var(--muted); }
+tr.r1 .rank { color: #ffd75e; }
+tr.r2 .rank { color: #d7dde3; }
+tr.r3 .rank { color: #e09a5c; }
+tr.sum td { font-weight: 700; color: var(--orange); }
+tbody tr:hover { background: #ffffff0d; }
+.who { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: #fff; }
+.who:hover { color: var(--yellow); text-decoration: underline; }
+.metric { display: inline-flex; align-items: center; gap: 8px; }
+.metric img { width: 24px; height: 24px; object-fit: contain; }
+
+/* Activity feed */
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: center; padding: 6px 2px; border-top: 1px solid #241e16; box-shadow: inset 0 1px 0 #4d4234; }
+.feed li > img { max-width: 36px; max-height: 32px; justify-self: center; }
+.feed time { color: var(--muted); font-size: 16px; white-space: nowrap; }
+.feed .who { display: inline; color: var(--cyan); }
+
+/* Bars */
+.bar { background: #17130e; border: 1px solid #0b0907; height: 14px; min-width: 70px; display: flex; }
+.bar i { display: block; height: 100%; background: linear-gradient(#25d025, #0a7d0a); }
+.bar .s0, .key .s0 { background: #d8453c; }
+.bar .s1, .key .s1 { background: #9b6be0; }
+.bar .s2, .key .s2 { background: #d9a62b; }
+.bar .s3, .key .s3 { background: #3fae5a; }
+.bar .s4, .key .s4 { background: #3d9fd6; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 12px; padding: 0; list-style: none; }
+.key i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 1px solid #000; }
+
+/* Monthly chart */
+.chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end; height: 190px; }
+.chart div { display: flex; flex-direction: column; justify-content: end; height: 100%; text-align: center; font-size: 16px; }
+.chart i { display: block; background: linear-gradient(90deg, #c8761a, #ff981f 40%, #b86410); border: 1px solid #0b0907; min-height: 2px; }
+.chart .now i { background: linear-gradient(90deg, #0a7d0a, #25d025 40%, #0a7d0a); }
+.chart b { font-weight: 400; color: var(--yellow); }
+.chart span { color: var(--muted); }
+
+input[type=search], select { font: 400 19px RuneScape; color: var(--yellow); background: #17130e; border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); padding: 6px 10px; min-width: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.tools input { flex: 1 1 220px; }
+.profile-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.profile-head h2 { font-size: 36px; display: flex; align-items: center; gap: 10px; }
+.profile-head .links { margin-left: auto; display: flex; gap: 14px; }
+.profile-head + .tiles { margin-top: 14px; }
+.site-link { display: flex; align-items: center; gap: 12px; padding: 9px 4px; text-decoration: none; border-top: 1px solid #241e16; box-shadow: inset 0 1px 0 #4d4234; }
+.site-link img { width: 30px; height: 30px; object-fit: contain; }
+.site-link small { display: block; color: var(--muted); font-size: 16px; }
+
+/* Discord panel */
+.discord { padding: 0; overflow: hidden; }
+.discord > img { display: block; width: 100%; height: auto; image-rendering: auto; }
+.discord div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; }
+.discord .chip { font-size: 19px; }
+
+@media (max-width: 800px) {
+  .two, .half { grid-template-columns: minmax(0, 1fr); }
+  .tabs a { padding: 5px 9px; font-size: 18px; }
+  .panel { padding: 12px 10px; }
+  .panel.discord { padding: 0; }
+  .wide { display: none; }
+  .masthead img { width: 72px; height: 72px; }
+  td, th { padding-left: 5px; padding-right: 5px; }
+  .tiles, .tiles.six { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tile { padding: 8px; }
+  .chart { gap: 3px; }
+  .profile-head .links { margin-left: 0; }
+}

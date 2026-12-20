@@ -1,0 +1,59 @@
+name: Update and publish
+on:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore the saved data
+        # Only a branch that truly doesn't exist (exit code 2) starts from empty. Any other failure stops the run.
+        run: |
+          code=0
+          git ls-remote --exit-code origin refs/heads/data || code=$?
+          if [ "$code" = 0 ]; then
+            git fetch --depth 1 origin data
+            mkdir -p data
+            git archive FETCH_HEAD | tar -x -C data
+          elif [ "$code" != 2 ]; then
+            exit "$code"
+          fi
+      - name: Read Wise Old Man and RuneProfile
+        run: python -u tools/collect.py
+        env:
+          WOM_API_KEY: ${{ secrets.WOM_API_KEY }}
+          WOM_GROUP_CODE: ${{ secrets.WOM_GROUP_CODE }}
+      - name: Save the data
+        # The data branch holds one commit that is replaced each hour, so the repository stays small.
+        run: |
+          cd data
+          git init -q -b data
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Hourly clan data"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+      - name: Gather the site
+        run: |
+          mkdir _site
+          cp -r index.html assets css js data _site/
+          rm -rf _site/data/.git _site/data/state.json
+      - uses: actions/upload-pages-artifact@v3
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -65,7 +65,9 @@ const personName = name => byName(name) ? link(name) : esc(name);
 const when = t => `<time datetime="${t}" title="${esc(new Date(t).toLocaleString('en-GB'))}">${ago(t)}</time>`;
 const RICH = 1e7;   // drops worth this much get a gold border
 // Drops and log slots, laid out like the in-game Collection Log.
-const itemGrid = items => `<div class="slots">${items.map(a => `<div class="slot${a.gp >= RICH ? ' rich' : ''}"><img src="data/items/${a.item}.png" alt="" data-fallback="log"><b>${esc(a.text)}</b>
+// The wiki finds an item's page from its ID, so noted, charged and (g) versions land on the right page.
+const wikiItem = id => `https://oldschool.runescape.wiki/w/Special:Lookup?type=item&id=${encodeURIComponent(id)}`;
+const itemGrid = items => `<div class="slots">${items.map(a => `<div class="slot${a.gp >= RICH ? ' rich' : ''}"><a class="wiki" href="${wikiItem(a.item)}" target="_blank" rel="noopener" title="${esc(a.text)} on the OSRS Wiki"><img src="data/items/${a.item}.png" alt="" data-fallback="log"><b>${esc(a.text)}</b></a>
   ${a.p ? `<span>${personName(a.p)}</span>` : ''}<span class="muted">${a.gp ? `<span class="green">${short(a.gp)}</span> ` : a.k === 'log' ? 'Log slot ' : ''}${when(a.t)}</span></div>`).join('')}</div>`;
 const newsList = items => `<ul class="feed">${items.map(a => {
   const img = icon(a.k === 'ca' ? 'ca_' + a.tier.toLowerCase() : a.k === 'join' ? 'new_fish' : a.icon || 'overall');
@@ -285,7 +287,7 @@ function events(id) {
 // Each page: its name, a short name for the phone menu, its icon and the function that draws it.
 const PAGES = {
   home: ['Home', 'Home', 'overall', home], boards: ['Leaderboards', 'Ranks', 'ehb', boards], raids: ['PvM', 'PvM', 'chambers_of_xeric', pvm],
-  ca: ['Combat', 'Combat', 'ca_grandmaster', combat], score: ['Shark Score', 'Score', 'harpoon', score], members: ['Members', 'Members', 'role_owner', members],
+  ca: ['CAs', 'CAs', 'ca_grandmaster', combat], score: ['Shark Score', 'Score', 'harpoon', score], members: ['Members', 'Members', 'role_owner', members],
   events: ['Events', 'Events', 'theatre_of_blood', events], player: [null, null, null, player],
 };
 let shownPage;

@@ -148,7 +148,13 @@ tbody tr:hover { background: #ffffff0a; }
 .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .slot { background: var(--slot); border: 1px solid var(--line); padding: 14px 8px 10px; text-align: center; font-size: 17px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; overflow-wrap: anywhere; }
 .slot img { height: 36px; max-width: 46px; object-fit: contain; margin-bottom: 8px; }
+.slot { position: relative; }
 .slot b { flex: 1; font-weight: 400; color: var(--yellow); }
+.slot a.wiki { display: flex; flex-direction: column; align-items: center; flex: 1; color: inherit; text-decoration: none; }
+.slot a.wiki::after { content: ""; position: absolute; inset: 0; }   /* the whole slot opens the wiki */
+.slot a.wiki:hover b, .slot a.wiki:focus-visible b { color: #fff; text-decoration: underline; }
+.slot:hover { border-color: var(--gold); }
+.slot span a { position: relative; z-index: 1; }   /* the player's name still goes to their page */
 .slot.rich { background: var(--rich); border-color: var(--gold); }
 .feed { list-style: none; margin: 0; padding: 0; }
 .slots + .feed { margin-top: 14px; }

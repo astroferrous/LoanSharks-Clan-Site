@@ -2,7 +2,13 @@
 // Links shown on the Home and Events pages. Add a line for each new event site.
 const EVENT_SITES = [
   { name: 'Coxmas', about: 'Chambers of Xeric bingo', url: 'https://astroferrous.github.io/LoanSharks-Christmas-Cox-2026/', icon: 'chambers_of_xeric' },
-  { name: 'Escape the Theatre', about: 'Theatre of Blood event board', url: 'https://astroferrous.github.io/LoanSharks-Escape-The-Theatre/', icon: 'theatre_of_blood' },
+  { name: 'Escape the Theatre', about: 'Solo Theatre of Blood bingo', url: 'https://astroferrous.github.io/LoanSharks-Escape-The-Theatre/', icon: 'theatre_of_blood' },
+  { name: 'Pirate Hunt', about: 'Battleship bingo for fleets', url: 'https://astroferrous.github.io/LoanSharks-Pirate-Hunt/', icon: 'site_pirate' },
+  { name: 'Landlords', about: 'Board game bingo for teams', url: 'https://astroferrous.github.io/LoanSharks-Landlords/', icon: 'construction' },
+  { name: 'Space Race', about: 'Team race to the Moon', url: 'https://astroferrous.github.io/LoanSharks-Space-Race/', icon: 'site_space' },
+  { name: 'Card Sharks', about: 'Poker bingo', url: 'https://astroferrous.github.io/LoanSharks-Card-Sharks/', icon: 'site_cards' },
+  { name: 'Gielinor Conquest', about: 'Teams fight over the map (concept)', url: 'https://astroferrous.github.io/Gielinor-Conquest/', icon: 'site_conquest' },
+  { name: 'Team Draft', about: 'Live team picks for clan events', url: 'https://astroferrous.github.io/OSRS-Team-Draft/', icon: 'site_draft' },
 ];
 // Names that differ from the Wise Old Man metric id.
 const METRIC_NAMES = {

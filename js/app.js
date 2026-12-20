@@ -110,14 +110,13 @@ function home(kind = 'all') {
     ${tile('role_owner', D.players.length, 'clan members', 'members')}
   </div>
   <div class="two">
-    <section class="panel"><h2>Latest from the clan</h2>${chips(kinds, kind === 'all' ? 'home' : 'home/' + kind)}${kind === 'all' ? feedList(picks) : feedList(picks, 24, 25)}</section>
+    <section class="panel" id="latest"><h2>Latest from the clan</h2>${chips(kinds, kind === 'all' ? 'home' : 'home/' + kind)}${kind === 'all' ? feedList(picks, 24, 40) : feedList(picks, 24, 25)}</section>
     <div class="stack">
       ${live.map(e => eventPanel(e, 'Live now')).join('')}
       ${discordPanel()}
       <section class="panel"><h2>Shark Score<a href="#score">See all</a></h2>${board(D.players, total, 5, 'Points')}</section>
       <section class="panel"><h2>${icon('ehb')}Hours bossed this week</h2>${board(D.players, p => p.week, 5, 'EHB')}</section>
       ${!live.length && last ? eventPanel(last, 'Last competition') : ''}
-      <section class="panel"><h2>Event sites</h2>${siteLinks()}</section>
     </div>
   </div></div>`;
 }
@@ -291,6 +290,18 @@ const PAGES = {
   events: ['Events', 'Events', 'theatre_of_blood', events], player: [null, null, null, player],
 };
 let shownPage;
+// Home: trim the milestones under the drops so the feed ends level with the column beside it.
+function evenOut() {
+  const feed = $('#latest'), side = feed?.nextElementSibling;
+  if (!side) return;
+  const rows = [...feed.querySelectorAll('.feed li')];
+  if (feed.offsetTop !== side.offsetTop) {   // stacked on phones: 12 drops and 8 milestones, as before
+    [...feed.querySelectorAll('.slot')].slice(12).forEach(r => r.remove());
+    rows.slice(8).forEach(r => r.remove());
+    return;
+  }
+  while (rows.length > 4 && feed.offsetHeight > side.offsetHeight) rows.pop().remove();
+}
 function route() {
   if (!D) return;
   let parts;
@@ -298,6 +309,7 @@ function route() {
   let [page, ...args] = parts;
   if (!Object.hasOwn(PAGES, page)) { page = 'home'; args = []; }
   view.innerHTML = PAGES[page][3](...args);
+  evenOut();
   const tab = page === 'player' ? 'members' : page;
   $('.tabs').innerHTML = Object.entries(PAGES).filter(([, v]) => v[0]).map(([k, v]) => `<a href="#${k}"${k === tab ? ' aria-current="page"' : ''}>${icon(v[2])}<span class="long">${esc(v[0])}</span><span class="short">${esc(v[1])}</span></a>`).join('');
   document.title = `${page === 'player' ? args[0] || 'Player' : PAGES[page][0]} · LoanSharks`;

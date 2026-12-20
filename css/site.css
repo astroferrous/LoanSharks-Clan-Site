@@ -243,3 +243,4 @@ input::placeholder { color: var(--dim); opacity: 1; }
   td .who { gap: 4px; }
   .panel { padding: 12px 8px; }
 }
+#latest { align-self: stretch; }   /* ends level with the column beside it */

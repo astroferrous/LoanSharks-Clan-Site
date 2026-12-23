@@ -10,6 +10,7 @@ The home page for the LoanSharks Old School RuneScape clan. It joins the clan's 
 | **Combat Achievements** | How many members hold each tier, and everyone ranked by points |
 | **Shark Score** | A monthly score out of 100, its rules and past winners |
 | **Members** | Everyone in the Wise Old Man group, each with their own profile, and a New Fish tab for anyone who joined in the last 30 days |
+| **Compare** | Two members side by side: overview, skills and kill counts for the month, year or all time. Each comparison has its own link |
 | **Events** | Every Wise Old Man competition and its results, split into BOTW, SOTW and Special by its title, and links to event sites |
 
 ## Publish it

@@ -251,7 +251,7 @@ function player(name = '') {
       tile('diary', num(rp.diaries[0]), `of ${num(rp.diaries[1])} diary tasks`), tile('quests', num(rp.quests[0]), `of ${num(rp.quests[1])} quest points`)]
       : p.now.collections_logged ? [tile('log', num(p.now.collections_logged), 'log slots')] : []];
   const about = `${esc(title(p.role))}${p.type !== 'regular' ? ', ' + esc(TYPES[p.type] || p.type) : ''}. Joined ${day(p.joined)}.
-    <span class="links"><a href="https://wiseoldman.net/players/${encodeURIComponent(p.name)}">Wise Old Man</a>${rp ? `<a href="https://www.runeprofile.com/${encodeURIComponent(p.name)}">RuneProfile</a>` : ''}</span>`;
+    <span class="links"><a href="https://wiseoldman.net/players/${encodeURIComponent(p.name)}">Wise Old Man</a>${rp ? `<a href="https://www.runeprofile.com/${encodeURIComponent(p.name)}">RuneProfile</a>` : ''}<a href="#${compareHash(p.name, '')}">Compare</a></span>`;
   return `<div class="stack">${pageHead(p.name, about, icon('role_' + p.role, title(p.role)))}<div class="tiles">${tiles.join('')}</div>
     <p class="note">Wise Old Man last updated this player ${ago(p.updated)}.${rp ? ` RuneProfile synced ${ago(rp.updated)}.` : ' Sync with the RuneProfile plugin to add combat achievements, quests and diaries.'}</p>
   <div class="half"><div class="stack">${skillsPanel(p)}<section class="panel"><h2>Kill count</h2>${kinds.length ? `<div class="scroll"><table>${kinds.map(([n, rows]) => `${sortHead([[n, '', 'up'], [month.slice(0, 3), 'n'], [D.year.label, 'n'], ['All time', 'n']])}<tbody>${rows.map(m =>
@@ -260,6 +260,66 @@ function player(name = '') {
   <div class="stack"><section class="panel"><h2>Shark Score, ${month}</h2>${p.score ? `<p class="lead"><b class="yellow">${num(total(p))}</b> points, ranked ${place}</p><table>${sortHead([['Part', '', 'up'], ['Points', 'n']])}<tbody>${PARTS.map((n, i) => `<tr><td data-v="${i}">${n}</td><td class="n">${num(p.score[i])}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No points yet this month.</p>'}</section>
   ${rp ? `<section class="panel"><h2>Combat achievements</h2><div class="lead">${caBar(rp.ca)}</div><table>${sortHead([['Tier', '', 'up'], ['Tasks done', 'n']])}<tbody>${TIERS.map((t, i) => `<tr><td data-v="${i}"><span class="metric">${icon(tierIcon(i))}${t}</span></td><td class="n" data-v="${rp.ca.done[i]}">${rp.ca.done[i]} / ${rp.ca.total[i]}</td></tr>`).join('')}</tbody></table></section>` : ''}
   <section class="panel"><h2>Recent activity</h2>${feed.length ? feedList(feed, 99, 8) : '<p class="muted">Nothing recent.</p>'}</section></div></div></div>`;
+}
+
+/* ------------------------------------------------------------ Compare */
+// The address is compare/first/second/period, so a comparison can be shared as a link.
+const compareHash = (a, b, period = 'all') => ['compare', a, b, period].map(encodeURIComponent).join('/');
+// One row is [label, first, second, how to show a value]. An unknown value is null, and nobody leads that row.
+const leads = ([, a, b]) => a == null || b == null || a === b ? '' : a > b ? 'a' : 'b';
+function versus(rows, a, b) {
+  return `<table class="versus"><colgroup><col><col><col><col></colgroup><thead><tr><th class="a" colspan="2">${esc(a.name)}</th><th class="b" colspan="2">${esc(b.name)}</th></tr></thead><tbody>${rows.map(row => {
+    const [label, x, y, draw = num] = row, lead = leads(row), both = (x || 0) + (y || 0);
+    const cell = (v, side) => `<td class="${side}${lead === side ? ' lead' : ''}">${v == null ? '–' : draw(v, side)}</td>`;
+    return `<tr>${cell(x, 'a')}<td class="what" colspan="2"><span class="metric">${label}</span>${x != null && y != null && both ? `<div class="bar split"><i style="width:${x / both * 100}%"></i><i style="width:${y / both * 100}%"></i></div>` : ''}</td>${cell(y, 'b')}</tr>`;
+  }).join('')}</tbody></table>`;
+}
+function compare(nameA = '', nameB = '', period = 'all') {
+  const field = { all: 'now', year: 'year', month: 'month' };
+  if (!Object.hasOwn(field, period)) period = 'all';
+  const a = byName(nameA), b = byName(nameB);
+  const pick = (side, name, label) => `<input class="pick" type="search" list="names" data-side="${side}" value="${esc(name)}" placeholder="${label}" aria-label="${label}" autocomplete="off" spellcheck="false">`;
+  const missing = [[nameA, a], [nameB, b]].filter(([n, p]) => n && !p).map(([n]) => `${n} isn't in the clan's Wise Old Man group.`);
+  const hint = missing.join(' ') || (a && a === b ? 'Those are the same player. Pick someone else to compare.' : !a || !b ? `Pick ${a || b ? 'one more member' : 'two members'} to compare.` : '');
+  const picker = `<section class="panel"><div class="picks" data-a="${esc(a?.name || '')}" data-b="${esc(b?.name || '')}" data-period="${period}">${pick('a', a?.name || nameA, 'First player')}
+    ${a && b ? `<a class="chip" href="#${compareHash(b.name, a.name, period)}">Swap</a>` : '<span class="muted">vs</span>'}${pick('b', b?.name || nameB, 'Second player')}</div>
+    <datalist id="names">${D.players.map(p => p.name).sort((x, y) => x.localeCompare(y)).map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+    <p class="note" role="status"${hint ? '' : ' hidden'}>${esc(hint)}</p></section>`;
+  const head = pageHead('Compare', 'See how two members stack up.', icon('pvp_arena'));
+  if (!a || !b || a === b) return `<div class="stack">${head}${picker}</div>`;
+
+  const label = (img, text) => icon(img) + esc(text);
+  const row = (img, text, get, draw) => [label(img, text), get(a), get(b), draw];
+  const slots = p => p.rp?.log[0] ?? p.now.collections_logged ?? null;
+  const overview = [
+    row('ehb', 'Hours bossed', p => p.now.ehb ?? null), row('ehp', 'Hours skilled', p => p.now.ehp ?? null),
+    row('overall', 'Total XP', p => p.exp ?? null, short), row('overall', 'Total level', p => p.totalLevel || null),
+    row('ca', 'CA points', p => p.rp?.ca.points ?? null, (v, side) => `<span class="metric">${caIcon((side === 'a' ? a : b).rp.ca.tier)}${num(v)}</span>`),
+    row('log', 'Log slots', slots), row('diary', 'Diary tasks', p => p.rp?.diaries[0] ?? null), row('quests', 'Quest points', p => p.rp?.quests[0] ?? null),
+    row('harpoon', 'Shark Score this month', total),
+  ];
+  // Compared by XP, so two 99s can still be told apart.
+  const skills = D.skills.map((s, i) => row(s, metricName(s), p => p.skills?.[i]?.[1] ?? null, (v, side) => `${(side === 'a' ? a : b).skills[i][0]}<small>${short(v)}</small>`));
+  // The hiscores leave out low KC. That shows as a dash, but still counts as behind a player who is listed.
+  const kills = when => Object.entries(KINDS).map(([k, [n, img]]) => {
+    const box = p => p[field[when]], list = D[k].filter(m => box(a)[m] || box(b)[m]);
+    if (k === 'bosses') list.sort((x, y) => sum(box(b), [y]) + sum(box(a), [y]) - sum(box(a), [x]) - sum(box(b), [x]));
+    const kc = m => row(m, metricName(m), p => box(p)[m] || 0, v => v ? num(v) : when === 'all' ? '–' : '0');
+    return [n, img, list.length ? [...list.map(kc), ...list.length > 1 ? [row(img, `All ${KINDS[k][3]}`, p => sum(box(p), D[k]))] : []] : []];
+  }).filter(([, , rows]) => rows.length);
+  const gained = period === 'all' ? [] : [['ehb', 'Hours bossed'], ['ehp', 'Hours skilled'], ['overall', 'XP gained', short], ['collections_logged', 'New log slots']].map(([m, text, draw]) => row(m === 'collections_logged' ? 'log' : m, text, p => p[field[period]][m] || 0, draw));
+
+  // The score at the top is always the all-time one, whichever period the kill counts show.
+  const every = [...overview, ...skills, ...kills('all').flatMap(([, , rows]) => rows)].map(leads);
+  const card = (p, side) => { const n = every.filter(v => v === side).length; return `<div class="fighter ${side}"><h2>${who(p)}</h2><p class="muted">${esc(title(p.role))}${p.type !== 'regular' ? ', ' + esc(TYPES[p.type] || p.type) : ''}</p><p>Leads in <b>${n}</b> stat${n === 1 ? '' : 's'}</p></div>`; };
+  const list = kills(period);
+  return `<div class="stack">${head}${picker}
+  <section class="panel fighters">${card(a, 'a')}${icon('pvp_arena')}${card(b, 'b')}</section>
+  <div class="half"><div class="stack"><section class="panel"><h2>${icon('overall')}Overview</h2>${versus(overview, a, b)}${a.rp && b.rp ? '' : '<p class="note">A dash means that player hasn\'t synced with the RuneProfile plugin.</p>'}</section>
+  <section class="panel"><h2>${icon('attack')}Skills</h2>${versus(skills, a, b)}</section></div>
+  <section class="panel"><h2>${icon('chambers_of_xeric')}Kill count</h2>${chips([['month', monthName(thisMonth())], ['year', D.year.label], ['all', 'All time']].map(([k, n]) => [compareHash(a.name, b.name, k), n]), compareHash(a.name, b.name, period))}
+  ${gained.length ? versus(gained, a, b) : ''}${list.map(([n, img, rows]) => `<h3>${icon(img)}${esc(n)}</h3>${versus(rows, a, b)}`).join('') || `<p class="muted">${gained.length ? 'No KC gained yet.' : 'No ranked KC yet.'}</p>`}
+  ${period === 'all' ? '<p class="note">A dash means the KC is too low for the hiscores.</p>' : ''}</section></div></div>`;
 }
 
 /* ------------------------------------------------------------ Events */
@@ -287,6 +347,7 @@ function events(id) {
 const PAGES = {
   home: ['Home', 'Home', 'overall', home], boards: ['Leaderboards', 'Ranks', 'ehb', boards], raids: ['PvM', 'PvM', 'chambers_of_xeric', pvm],
   ca: ['CAs', 'CAs', 'ca_grandmaster', combat], score: ['Shark Score', 'Score', 'harpoon', score], members: ['Members', 'Members', 'role_owner', members],
+  compare: ['Compare', 'Compare', 'pvp_arena', compare],
   events: ['Events', 'Events', 'theatre_of_blood', events], player: [null, null, null, player],
 };
 let shownPage;
@@ -327,7 +388,26 @@ document.addEventListener('error', e => {
   if (next) img.src = `assets/icons/${next}.png`; else img.style.visibility = 'hidden';
 }, true);
 document.addEventListener('change', e => { if (e.target.id === 'metric') location.hash = `boards/${e.target.value}/${e.target.dataset.rest}`; });
+// Compare: a finished name opens that comparison. Picking from the list counts as finished, typing waits for Enter.
+function choose(input) {
+  const box = input.parentElement, side = input.dataset.side, name = input.value.trim(), p = byName(name);
+  if (name && !p) {
+    const note = box.parentElement.querySelector('.note');
+    note.textContent = `No member called ${name}.`;
+    note.hidden = false;
+    return;
+  }
+  const names = { a: box.dataset.a, b: box.dataset.b, [side]: p?.name || '' };
+  const next = '#' + compareHash(names.a, names.b, box.dataset.period);
+  if (next === location.hash) return;
+  history.pushState(null, '', next);
+  route();
+  const other = side === 'a' ? 'b' : 'a';
+  if (p && !names[other]) $(`.pick[data-side="${other}"]`)?.focus();
+}
+document.addEventListener('change', e => { if (e.target.matches('.pick') && e.target.isConnected) choose(e.target); });
 document.addEventListener('input', e => {
+  if (e.target.matches('.pick') && (!e.inputType || e.inputType === 'insertReplacementText') && byName(e.target.value.trim())) return choose(e.target);
   if (!e.target.classList.contains('find')) return;
   const q = e.target.value.trim().toLowerCase(), tools = e.target.parentElement;
   let n = 0;
@@ -362,7 +442,7 @@ const SAVED = 'loansharks-stats';
 function show(next) {
   const before = D, changed = next.generated !== D?.generated;
   D = next;
-  try { if (changed && !document.activeElement?.matches('.find, #metric')) route(); }
+  try { if (changed && !document.activeElement?.matches('.find, .pick, #metric')) route(); }
   catch (e) { D = before; throw e; }
 }
 function showSaved() {

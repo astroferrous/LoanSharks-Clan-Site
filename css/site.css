@@ -181,7 +181,33 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .discord > img { display: block; width: 100%; height: auto; image-rendering: auto; }
 .discord div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; }
 
-@media (max-width: 1120px) { .tabs img { display: none; } .top > div { gap: 14px; } .tabs a { padding: 8px 6px; } .chart div { font-size: 14px; } }
+/* ------------------------------------------------------------ Compare: first player orange, second blue */
+.picks { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.fighters { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; align-items: center; text-shadow: 2px 2px #000; }
+.fighters > img { width: 48px; height: 48px; object-fit: contain; }
+.fighter h2 { font-size: 30px; overflow-wrap: anywhere; }
+.fighter .who { flex-wrap: wrap; }
+.fighter p b { font-size: 34px; line-height: 1; margin-left: 4px; }
+.fighter.b { text-align: right; }
+.fighter.b .who { justify-content: flex-end; }
+.fighter.a .who, .fighter.a b, .versus th.a { color: var(--orange); }
+.fighter.b .who, .fighter.b b, .versus th.b { color: #6cc0ee; }
+.panel h3 { display: flex; align-items: center; gap: 9px; margin: 22px 0 8px; font-size: 21px; line-height: 1.05; color: var(--orange); }
+.panel h3 img { max-width: 24px; max-height: 24px; }
+.versus { table-layout: fixed; }
+.versus col { width: 23%; }
+.versus col:first-child, .versus col:last-child { width: 27%; }
+.versus td { color: var(--dim); }
+.versus .what { text-align: center; color: inherit; }
+.versus .b { text-align: right; }
+.versus .lead { color: var(--yellow); }
+.versus small { font-size: 16px; color: var(--dim); margin-left: 7px; }
+.bar.split { margin-top: 5px; gap: 2px; }
+.bar.split i + i { background: #48a8de; }
+
+@media (max-width: 1215px) { .tabs img { display: none; } .top > div { gap: 14px; } .tabs a { padding: 8px 6px; } }
+@media (max-width: 1120px) { .chart div { font-size: 14px; } }
+@media (max-width: 1000px) { .join .wide { display: none; } }
 @media (max-width: 900px) {
   /* The menu becomes a bar along the bottom, within reach of a thumb. */
   .top { position: static; }
@@ -203,6 +229,14 @@ input::placeholder { color: var(--dim); opacity: 1; }
   .tiles.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
+  .fighters { gap: 8px; }
+  .fighters > img { width: 32px; height: 32px; }
+  .fighter h2 { font-size: 22px; }
+  .fighter p b { font-size: 26px; margin-left: 0; }
+  .picks { grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: center; }
+  .picks input { width: 100%; }
+  .versus small { display: block; margin: 0; }
+  .versus .metric { gap: 6px; }
   .skill { grid-template-columns: 22px 1fr; column-gap: 6px; padding: 5px 6px; }
   .skill img { width: 20px; height: 20px; }
   .skill b { font-size: 20px; }
@@ -233,6 +267,7 @@ input::placeholder { color: var(--dim); opacity: 1; }
   .chart { gap: 3px; }
   .links { margin-left: 0; display: flex; margin-top: 4px; }
 }
+@media (max-width: 430px) { .tabs a { font-size: 15px; } }
 @media (max-width: 360px) {
   .hero-stats b { font-size: 38px; }
   .hero-stats span { font-size: 15px; }

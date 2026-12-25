@@ -203,7 +203,7 @@ function score() {
   const how = [`${r.pvm.perEhb} per efficient hour bossed`,
     `${r.raids.perKc.default} per raid or Fight Cave, ${r.raids.perKc.sol_heredit} per Colosseum, ${r.raids.perKc.tzkal_zuk} per Inferno`,
     `${r.log.perSlot} per new log slot`, `${r.skilling.perEhp} per efficient hour played`,
-    `${r.events.places.join(', ')} for the top three in a clan competition, ${r.events.tookPart} for anyone else who gained`];
+    `${r.events.places.join(', ')} for the top three in a clan competition, ${r.events.tookPart} for anyone else who gained, updated live and counted in the month it ends`];
   const bar = p => `<td class="wide" data-v="${total(p)}"><div class="bar parts" title="${PARTS.map((n, i) => `${n} ${num(p.score[i])}`).join(', ')}">${p.score.map((v, i) => `<i class="s${i}" style="width:${v}%"></i>`).join('')}</div></td>`;
   return `<div class="stack">${pageHead('Shark Score', 'A monthly score out of 100 for what you did in game. Each part has a cap, and everyone starts from zero on the 1st.')}
   <div class="half"><section class="panel"><h2>How it works</h2><table>${sortHead([['Part', '', 'up'], ['Max', 'n']])}<tbody>${PARTS.map((n, i) => `<tr><td data-v="${i}"><b class="yellow">${n}</b><br><span class="muted">${how[i]}</span></td><td class="n" data-v="${max[i]}">${max[i]} max</td></tr>`).join('')}</tbody></table></section>
@@ -233,7 +233,7 @@ function skillsPanel(p) {
   if (!p.skills?.some(Boolean)) return '';
   const cells = D.skills.map((s, i) => {
     const v = p.skills[i];
-    return `<div class="skill" title="${esc(metricName(s))}: ${v ? num(v[1]) + ' XP' : 'not on the hiscores'}">${icon(s)}<b>${v ? v[0] : '–'}</b><span>${v ? short(v[1]) : ''}</span></div>`;
+    return `<div class="skill${v && v[0] >= 99 ? ' maxed' : ''}" title="${esc(metricName(s))}: ${v ? num(v[1]) + ' XP' : 'not on the hiscores'}">${icon(s)}<b>${v ? v[0] : '–'}</b><span>${v ? short(v[1]) : ''}</span></div>`;
   }).join('');
   return `<section class="panel"><h2>${icon('overall')}Skills</h2><div class="skills">${cells}</div>
     <p class="skill-total">Total level <b>${p.totalLevel ? num(p.totalLevel) : '–'}</b><span>${short(p.exp)} XP</span></p></section>`;

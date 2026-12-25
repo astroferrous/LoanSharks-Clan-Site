@@ -359,9 +359,11 @@ def account_type(wom, runeprofile):
 
 
 def event_points(comps, label):
+    """Points from each competition's standings, live while it runs, in the month it ends.
+    Twelve hours are taken off the end, so one that closes on the last night of a month in the US stays in that month."""
     rules, points = CFG["score"]["events"], {}
     for c in comps.values():
-        if not c.get("final") or c["end"][:7] != label:
+        if not c.get("rows") or iso(parse(c["end"]) - timedelta(hours=12))[:7] != label:
             continue
         for i, (name, _) in enumerate(c["rows"]):
             points[key(name)] = points.get(key(name), 0) + (rules["places"][i] if i < len(rules["places"]) else rules["tookPart"])

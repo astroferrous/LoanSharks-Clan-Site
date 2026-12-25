@@ -36,6 +36,12 @@ class Collect(unittest.TestCase):
         self.assertEqual([c.iso(d) for d in c.month_range("2026-12")], ["2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z"])
         self.assertEqual(c.iso(c.month_range("2028-02")[1]), "2028-03-01T00:00:00Z")
 
+    def test_event_points_are_live_and_stay_in_the_month_the_event_was_played(self):
+        comps = {"1": {"end": "2027-01-01T07:59:00.000Z", "final": False, "rows": [["Ann", 9], ["Bob", 5]]},
+                 "2": {"end": "2026-12-30T00:00:00.000Z"}}   # not started, so no standings
+        self.assertEqual(c.event_points(comps, "2026-12"), {"ann": 10, "bob": 7})
+        self.assertEqual(c.event_points(comps, "2027-01"), {})
+
     def test_score_is_capped_at_100_and_counts_event_places(self):
         comps = {"1": {"final": True, "end": "2026-12-08T00:00:00Z", "rows": [["Big Shark", 9], ["Small_Fry", 1]]}}
         box = {m: {"big shark": 9999} for m in c.KC + c.CORE}
